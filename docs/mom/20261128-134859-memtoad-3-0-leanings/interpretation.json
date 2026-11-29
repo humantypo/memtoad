@@ -1,0 +1,98 @@
+[
+ {
+  "id": "grok:F1",
+  "interpretation": "The 'How this changes the design' list, which the file says governs, still states the two rules round 3 rejected (evidence only from named records; Hybrid flags not converted), so the file contradicts its own fixed L2/L6 bodies and a rev-5 design edit would rebuild the deadlock and the Hybrid exception.",
+  "decision": "accepted",
+  "action": "\u00a74.2 bullets rewritten: one queue per scope per the L2 table; a global row key; evidence per L2 (same-scope record, or migration provenance); compaction flags become rows in the queue of their source file's scope, Hybrid included. \u00a74.8 now points at that \u00a74.2 sentence instead of a separate 'Hybrid compaction-flag rule'. Rev 9: the governing \u00a74.2 bullet now states the Hybrid collision exception explicitly (no row; mapped to the existing tracked row in the migration report), and the collision is report-only: the flag line counts once as (b), is not copied into carried, and its text stays in the retained 2.0 originals, which the owner retires only after reviewing the report."
+ },
+ {
+  "id": "grok:F2",
+  "interpretation": "L6's coverage categories are exclusive and count a flag line as (b) converted, so nothing puts it into the carried record that fix 3 named as its evidence source; the Shared check deadlock can return. Make one consistent model, stated in one place.",
+  "decision": "partially_accepted",
+  "action": "Accepted the defect and the 'one place' requirement; chose GPT's lighter model (gpt:F2) rather than the suggested dual copy: a flag line counts once as (b), becomes the row's evidence with `source: {file, line}` provenance, and is not copied into a carried record. The evidence rule in L2 gets one exception for migration rows: verified against the original by `migrate`, then accepted by `check` on provenance. Carried records hold only unmapped text again. This avoids a duplicate record and a misleading 'not yet sorted' entry for text that is already a row."
+ },
+ {
+  "id": "grok:F3",
+  "interpretation": "'One open row per key' has no cross-queue rule; Hybrid can produce a tracked row and a local row for the same (subject, by). Global uniqueness would fail migration, per-queue uniqueness shows the override twice and applying one leaves the other open, and an applied local row keeps its history out of pinned packs. Suggested: per-queue uniqueness, show both, no auto-close.",
+  "decision": "partially_accepted",
+  "action": "Accepted the gap; resolved with a global key instead (as gpt:F1 proposes), because two rows for one override is the follow-through failure 3.0 exists to stop. L2: the key is unique across every queue the mode has; producers and `check` look in both; an override open in one queue gets no second row; the row stays where first written (moving it could carry local evidence into a tracked file). Migration therefore can't fail on a duplicate, since it checks before writing like every producer. Accepted consequence, stated: in Hybrid an override held in the local queue appears in `pack --worktree`, not `pack --at`. No cross-queue auto-resolution logic is needed because there is only ever one row. Rev 8 adds the collision rule (L6): in Hybrid, a flag whose key already has an open tracked row gets no second row; its line counts as (b) mapped to that row, and because its text is local it is kept verbatim in local/carried/session_context.md marked 'covered by row <id>', listed apart from unsorted text. Nothing is lost and no local text enters the tracked row. Rev 9: the governing \u00a74.2 bullet now states the Hybrid collision exception explicitly (no row; mapped to the existing tracked row in the migration report), and the collision is report-only: the flag line counts once as (b), is not copied into carried, and its text stays in the retained 2.0 originals, which the owner retires only after reviewing the report."
+ },
+ {
+  "id": "grok:F4",
+  "interpretation": "The Hybrid local/ list still says 'three files' though the fixes add queue.json, the local manifest and carried/, and the 'no local kind' parenthetical omits carried; tests and bootstrap following the list would miss files.",
+  "decision": "accepted",
+  "action": "L2 Hybrid list replaced with the full local/ set (state.md, session_context.md, misses.md, queue.json, .render-manifest.json, carried/), the separate 'also keeps' sentence removed, and `carried` added to the kinds that can't be relation targets."
+ },
+ {
+  "id": "grok:F5",
+  "interpretation": "Design \u00a74.6 requires every open queue row in the pack, but the change list never says which queues `pack --at` and `--worktree` include, so Hybrid local rows have no specified pack path.",
+  "decision": "accepted",
+  "action": "\u00a74.6 change list: `pack --at` includes the tracked queue only; `pack --worktree` includes every queue the mode has. \u00a73 promise stays startup-first."
+ },
+ {
+  "id": "grok:F6",
+  "interpretation": "\u00a73 says 'there are two queues' and startup reads 'both', but Shared has no local queue and Private no tracked one; bootstrap, check and startup would disagree about whether empty queues must exist.",
+  "decision": "accepted",
+  "action": "L2 adds a mode table (Shared: records/queue.json; Hybrid: both; Private: local/queue.json) and 'no empty second queue is created'; \u00a73 now says which queues exist depends on the mode. Rev 8 also brings L4 startup ('open rows first, from every queue the mode has') and the \u00a74.2/L2 uniqueness wording ('every queue the mode has'; one in Shared and Private, two in Hybrid) into line with the table."
+ },
+ {
+  "id": "gpt:F1",
+  "interpretation": "The two-queue model doesn't say whether the one-row invariant is global or per queue. Per queue allows duplicate rows and conflicting dispositions; global needs producers and check to read both roots and a placement rule. Prefers a global key, one row in the scope that can hold its evidence, later discoveries merged into it.",
+  "decision": "accepted",
+  "action": "Global key adopted, as described under grok:F3. Placement: the row stays in the queue where it was first written (which by the evidence rule is a scope that can hold its evidence); a later discovery in the other scope adds no row. Merging new evidence into an existing row is not added: the existing row's evidence already establishes the override, and appending cross-scope evidence would risk local text in a tracked row. Rev 8 adds the collision rule (L6): in Hybrid, a flag whose key already has an open tracked row gets no second row; its line counts as (b) mapped to that row, and because its text is local it is kept verbatim in local/carried/session_context.md marked 'covered by row <id>', listed apart from unsorted text. Nothing is lost and no local text enters the tracked row. Rev 9: the governing \u00a74.2 bullet now states the Hybrid collision exception explicitly (no row; mapped to the existing tracked row in the migration report), and the collision is report-only: the flag line counts once as (b), is not copied into carried, and its text stays in the retained 2.0 originals, which the owner retires only after reviewing the report."
+ },
+ {
+  "id": "gpt:F2",
+  "interpretation": "The fix double-counts a flag line, as a conversion into a row and as carried text, against the exclusive 'one of three' accounting, and shows already-sorted text as 'not yet sorted'; heavier than needed. Lighter option: the row keeps the verbatim flag text with source provenance and check accepts it as same-scope migration evidence, with no carried copy.",
+  "decision": "accepted",
+  "action": "Lighter option adopted (see grok:F2): `source: {file, line}` provenance on migration rows, verified by `migrate` at migration time and accepted by `check` afterwards; each line counted once; flags not copied to carried. L6 category (b) now lists heading labels, Index/digest lines and flags explicitly."
+ },
+ {
+  "id": "gpt:F3",
+  "interpretation": "In Private there is no commit pack, so the inherited rule that `--since` defaults to the last review at a commit never has a baseline; incremental Private packs are unspecified.",
+  "decision": "accepted",
+  "action": "\u00a74.6 change list: in Private, `pack --worktree` is always a full pack and `--since` is rejected. The commit-baseline rule is unchanged for Shared and Hybrid."
+ },
+ {
+  "id": "r1-grok:N1",
+  "interpretation": "The uniqueness wording ('look in both queues', 'global across both queues') assumes two queues, against the mode table, reopening the empty-second-queue disagreement.",
+  "decision": "accepted",
+  "action": "Reworded in L2 and the \u00a74.2 change list to 'every queue the mode has: one in Shared and Private, two in Hybrid'."
+ },
+ {
+  "id": "r1-grok:N2",
+  "interpretation": "L4's startup line still names a tracked queue in Private, which has none.",
+  "decision": "accepted",
+  "action": "L4 startup now reads 'open rows first, from every queue the mode has (L2 table)'."
+ },
+ {
+  "id": "r1-gpt:N1",
+  "interpretation": "Under first-writer global keys, a Hybrid compaction flag whose key already has an open tracked row can neither create its required local row nor become that row's evidence, so its coverage mapping and placement are unspecified.",
+  "decision": "accepted",
+  "action": "Collision rule added to L6, as in grok:F3: no second row, (b) mapped to the existing row, text kept verbatim in local carried with 'covered by row <id>'. Rev 9: the governing \u00a74.2 bullet now states the Hybrid collision exception explicitly (no row; mapped to the existing tracked row in the migration report), and the collision is report-only: the flag line counts once as (b), is not copied into carried, and its text stays in the retained 2.0 originals, which the owner retires only after reviewing the report."
+ },
+ {
+  "id": "r1-gpt:N2",
+  "interpretation": "Same as r1-grok:N2, plus the unconditional 'both queues' wording is wrong for Shared too.",
+  "decision": "accepted",
+  "action": "Same change as r1-grok:N2 and r1-grok:N1."
+ },
+ {
+  "id": "r2-grok:N1",
+  "interpretation": "Copying a (b)-mapped collision line into carried, whose purpose is unmapped (c) text, breaks exclusive accounting and is heavier than a report-only mapping, since originals are kept.",
+  "decision": "accepted",
+  "action": "Collision rule made report-only, as described under grok:F1: no carried copy; the line counts once as (b); text preserved in the retained originals."
+ },
+ {
+  "id": "r2-grok:N2",
+  "interpretation": "The governing \u00a74.2 change list states an unconditional source-scope row while L6's collision rule creates none, so following \u00a74.2 would rebuild a second row.",
+  "decision": "accepted",
+  "action": "\u00a74.2 bullet now names the exception explicitly."
+ },
+ {
+  "id": "r2-gpt:N1",
+  "interpretation": "Same as r2-grok:N2: \u00a74.2 must state or qualify the Hybrid collision exception.",
+  "decision": "accepted",
+  "action": "Same change as r2-grok:N2."
+ }
+]

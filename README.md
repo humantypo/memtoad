@@ -159,10 +159,16 @@ memtoad/
 │   ├── skill-inventory.md
 │   ├── tidy.md
 │   └── list.md
-└── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
-    ├── pyproject.toml
-    ├── src/memstore/               # store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
-    └── tests/                      # python -m pytest memstore/tests (stub embedder, no model download)
+├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
+│   ├── pyproject.toml
+│   ├── src/memstore/               # store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
+│   └── tests/                      # python -m pytest memstore/tests (stub embedder, no model download)
+└── docs/                           # design work for the next major version (not used by the plugin)
+    ├── memtoad-3.0-design.md       # the 3.0 design (current revision)
+    ├── memtoad-3.0-design-history.md  # how it got there, rejected alternatives, lessons, review status
+    ├── memtoad-3.0-leanings.md     # implementation leanings folded into design revision 5
+    ├── memtoad-3.0-leanings-facts.md  # repo facts given to the reviewers
+    └── mom/                        # cross-model review runs: findings, interpretations, verdicts
 ```
 
 ---

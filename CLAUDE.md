@@ -33,6 +33,7 @@ commands/
 memstore/                             — optional Python package for enhanced memory (pip install from the git subdirectory)
   src/memstore/                       — store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
   tests/                              — python -m pytest memstore/tests (stub embedder, no model download)
+docs/                                 — 3.0 design, its history, the folded leanings, and cross-model review runs (mom/)
 diary/                                — this repo's own diary
 README.md                             — full documentation (the primary artifact)
 ```

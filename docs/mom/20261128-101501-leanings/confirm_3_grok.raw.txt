@@ -1,0 +1,189 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "The conflict is closed by not converting Hybrid flags, but that silently excepts them from the §3 promise that every known override (including compaction flags) is a tracked queue row with actions. The design-change list patches §4.2/§4.8 only; L4's startup skill never specifies listing local carried flags, so the substitute path is unspecified."
+    },
+    {
+      "id": "r2-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [
+    {
+      "quote": "Compaction flags in Hybrid: a flag written in the ignored `session_context.md` is not converted into a tracked queue row. It is carried, verbatim, in `local/carried/session_context.md`, and startup lists it there.",
+      "issue": "This recreates the motivating 2.0 failure (flags sit in session_context and are never queued) for Hybrid, while §3 still promises every known override is a tracked queue row shown first with actions. The §3 design-change bullet only adds the writing-rule non-promise; L4's startup skill lists queue rows, objectives, then views, and never mentions these flags.",
+      "severity": "major"
+    },
+    {
+      "quote": "`check` verifies that each `evidence` string occurs verbatim in a tracked record the row names.",
+      "issue": "Applied in every mode, this cannot validate the design's Shared compaction-flag rows (L6: 'In Shared, flags become open rows as designed'). Flag text is advice in session_context, not in the named records — including on Shared Install B, the actual pilot — so migrate-then-check is a deadlock unless the evidence rule is weakened or flag evidence is given another home.",
+      "severity": "major"
+    },
+    {
+      "quote": "Migration assigns levels mechanically, so the render reproduces stock 2.0 startup.",
+      "issue": "The next paragraph correctly says a 3.0 view cannot equal 2.0 startup (Index lines vs digests, plus carried text). The leftover 'reproduces stock 2.0 startup' claim is now false; mechanical levels only keep currently-full entries as principles.",
+      "severity": "minor"
+    },
+    {
+      "quote": "Tracked record text is shared knowledge, as in 2.0 Hybrid: decisions, lessons and goals were already tracked there.",
+      "issue": "2.0 Hybrid tracked decisions and lessons only; goals did not exist. The claim that 3.0a does not widen tracked record text is false for goals.",
+      "severity": "minor"
+    },
+    {
+      "quote": "there is one manifest per root.",
+      "issue": "L2's Hybrid local/ list is only state.md, session_context.md, and misses.md — no local manifest — so overwrite protection and 'one manifest per root' are unspecified for the local view.",
+      "severity": "minor"
+    }
+  ],
+  "overall": "not_converged",
+  "summary": "Findings were read correctly and the corresponding edits (JSON, untouched memstore, per-slug shadow, Install A, tidy retired, design-change list) are in the document. Revision 5’s Hybrid/evidence rules newly conflict with compaction-flag queue seeding — including on Shared Install B — and drop Hybrid flags from the §3 queue promise without a specified startup substitute."
+}

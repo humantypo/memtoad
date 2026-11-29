@@ -1,0 +1,96 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "The gap is named, but the fix stores a category-(b) line in a carried file and is heavier than a report-only mapping to the existing row. That reopens exclusive accounting and is not reflected in the governing §4.2 list."
+    },
+    {
+      "id": "r1-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [
+    {
+      "quote": "Because its text is local, it is kept verbatim in `local/carried/session_context.md` with the note \"covered by row <id>\", so nothing is lost and no local text enters the tracked row. Notes like this are listed apart from the \"not yet sorted\" text.",
+      "issue": "A compaction-flag line is counted as exclusive (b) and also written into a carried record whose stated purpose is unmapped (c) text. That contradicts L6's 'exactly one category' / L2's '`carried/`, for unmapped text' and is heavier than listing the mapping in the coverage report (originals are already kept). Implementers can treat the line as (c), double-count it, or show already-mapped text under 'not yet sorted'.",
+      "severity": "major"
+    },
+    {
+      "quote": "compaction flags become rows in the queue of their source file's scope, Hybrid included (L6).",
+      "issue": "The governing change-list states an unconditional source-scope row, but L6 collision creates no local row. Same leftover-list pattern as grok:F1: following §4.2 without the L6 exception rebuilds a second row for one override.",
+      "severity": "major"
+    }
+  ],
+  "overall": "not_converged",
+  "summary": "Uniqueness, mode tables, pack contents, provenance evidence, and the §4.2 rewrite are handled correctly. The Hybrid collision rule then copies a (b) flag into carried and is omitted from the governing list, so exclusive accounting and §4.2 again disagree with L6. Drop the carried copy; map the line in the report only and mention the exception in §4.2."
+}

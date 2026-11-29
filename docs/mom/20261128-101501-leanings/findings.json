@@ -1,0 +1,236 @@
+[
+  {
+    "id": "grok:F1",
+    "quote": "- **Hybrid:** `records/state.md` and its rendered `session_context.md` are gitignored. Decisions, lessons, goals, `queue.yaml`, `reviews.yaml`, `misses.md` and the manifest are tracked.",
+    "issue": "This is not filling an unanswered implementation detail; it amends a settled 3.0a rule. Design \u00a74.1 states all records are tracked in 3.0a and defers local scope to 3.0b (trigger `needed-local`, with rules that tracked views/packs never read local records and that there are no tracked-to-local relations). `state.md` is a record. Gitignoring it is local scope, shipped in 3.0a, without those 3.0b rules. History rejected a local store as a large build for a handful of facts; this leaning reintroduces a slice of that product without answering that reason. Shared-only 3.0a matches the agreed design; Hybrid/Private can stay 2.0 bootstrap text until 3.0b.",
+    "why_it_matters": "Accepting L2 as a 'leaning' silently reopens a reviewed choice and forces three pack/status-block variants, gitignore special cases, and pack holes into the smallest 3.0a slice. The owner's own repo is already Hybrid, so this will be accepted unless challenged.",
+    "severity": "critical",
+    "suggested_fix": "Replace L2: 3.0a bootstrap offers Shared only. Hybrid/Private remain documented as unsupported until 3.0b local scope. Do not gitignore `state.md`. If the owner must keep this repo's work state private during the pilot, that is a one-install gitignore exception, not three product modes.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F2",
+    "quote": "chroma becomes an optional extra (`memtoad[search]`); `memstore`'s store/search code moves under it, and the 2.0 `memstore` CLI is kept as a thin compatibility alias for the pilot period only.",
+    "issue": "The stated gap is that 3.0a needs deterministic code for render, manifest hashes, lossless export, queue keys/reopen, and `pack`. Nothing in that list requires moving chroma, renaming extras, or a compatibility CLI. Design \u00a74.1: chroma is optional and gitignored; nothing in 3.0a depends on it. This is a packaging refactor bundled into the 'needs code' gap.",
+    "why_it_matters": "Two package names, an extras matrix, and a migration of 76 tests become 3.0a maintenance during the exact window the history said to keep small. It also hard-wires a 3.12+ story that exists because of chromadb, not because of stdlib render/pack.",
+    "severity": "major",
+    "suggested_fix": "Change L1: add a stdlib-only tool that does render, manifest, pack, queue file checks, and one-shot migration. Leave `memstore` untouched until after 3.0a exit (or until a 3.0b search trigger). Do not ship `memtoad[search]` or a `memstore` alias in 3.0a.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F3",
+    "quote": "It owns records, the queue, the renderer, the manifest, `pack`, and migration.",
+    "issue": "'Owns records, the queue' overstates what must be code. Records and queue rows are written by session-historian, `/tidy`, review, and the owner (prompts and editors). Unique keys and reopen-on-hash need a checker, not a writer-of-record. A homegrown 'minimal, restricted subset' YAML parser is a self-inflicted cost of 'stdlib only' plus YAML; the design never reviewed YAML vs JSON. Requiring 3.12+ for a stdlib renderer is unjustified (the 3.12 floor is memstore/chroma's).",
+    "why_it_matters": "If skills keep writing files but the package 'owns' them, every producer must shell out or uniqueness is unenforced until a later CLI run \u2014 unstated, and either path is heavier than a renderer/pack/migrate script that validates. A tiny YAML parser is a defect source on the lossless migration check.",
+    "severity": "major",
+    "suggested_fix": "Change L1: package or single module owns render, manifest compare, `pack --at/--worktree`, export/label-conversion checks, and queue validate/reopen. Skills still write Markdown/`queue.yaml`. Prefer JSON front matter or a JSON-compatible subset parsed with `json`, not a YAML subset parser. Lower the floor to whatever stdlib actually needs (3.10 or 3.11), independent of chroma.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F4",
+    "quote": "Migration defaults every record to `detail`. Claude then proposes a short list of candidate principles (target: roughly 10 to 20 per install, each with a one-line reason), and the owner approves or edits that list as one batch before the shadow render.",
+    "issue": "Shadow render (\u00a74.8) is a migration-correctness check against today's startup content. Assigning levels first changes what the renderer emits (full text vs Index line), so a mismatch can be a lost record or an altitude choice \u2014 the check no longer tests what it claims. Default-to-detail also recreates Install A's Index-only startup workaround until promotion. 'Roughly 10 to 20 per install' is not in the evidence (85 decisions / 185 lessons, or this repo's 16); history lesson 3 is that Claude's recommended numbers get accepted. A hard budget was rejected; an advisory target in the proposer's prompt is the same mechanism with weaker labeling.",
+    "why_it_matters": "Exit criterion 1 and the lossless/shadow path can pass or fail for the wrong reason. Durable rules stay hidden for the whole 4-week pilot if the batch misses them. The extra 'one sitting' is redundant with the shadow-render review already required.",
+    "severity": "major",
+    "suggested_fix": "Change L3: migrate with `level` unset or temporarily render all in-force text for the shadow comparison. After the owner accepts that render, classify principles in that same sitting (owner-marked, Claude may suggest but with no 10\u201320 target). Do not default-to-detail until after shadow review. Drop the per-new-record level question from session-historian; set level when the owner writes/approves the record.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F5",
+    "quote": "**This repo's own diary migrates as a second, small pilot** (16 decisions, a few dozen lessons, no store, Hybrid mode). It exercises the no-store migration path (parse 2.0 headings and labels from Markdown only) and the Hybrid rules from L2, which the pilot install (enhanced memory on) does not. It does not count toward the 4-week / 20-session exit criterion.",
+    "issue": "Design \u00a74.8 already requires a shadow render on the most divergent install before anything is written. Live-migrating the public plugin's own diary adds a second format to maintain and puts plugin development on unproven records, while explicitly not counting toward exit criteria. Half the justification is 'Hybrid rules from L2' \u2014 circular if L2 is rejected. The no-store path is a conversion test/fixture, not a reason to dogfood a 16-entry diary. Solo Hybrid also does not test the team-privacy threat model Hybrid is sold as.",
+    "why_it_matters": "Cost without evidence gain: two migrations, and a renderer bug corrupts the implementer's own memory while building the renderer. It also pressures accepting L2 so the second pilot has something extra to 'exercise'.",
+    "severity": "major",
+    "suggested_fix": "Change L5: keep 3.0a on `release/3.0` and off `main`/marketplace until all five exit criteria pass (accept that part). Replace the live second pilot with the already-required no-store shadow render plus a checked-in conversion fixture. Do not migrate this repo's diary until 3.0a has passed on Install B, unless L2 is rejected and Shared dogfooding is a conscious, counted pilot.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F6",
+    "quote": "The `CLAUDE.md` status block omits the current-state paragraph (it would leak private state into a tracked file) and holds purpose and objectives only. The pack at a commit marks Current State as \"not tracked in this mode\"; `--worktree` includes it.",
+    "issue": "Even if Hybrid were in scope, this does not deliver the privacy Hybrid advertises and it undercuts pack completeness. Cost already notes the miss log is shared without state. Queue `evidence` quotes, open rows, and miss-log lines can still leak work state into tracked files. Packs pinned to a commit \u2014 the form exit criteria 4\u20135 and cross-model review use \u2014 omit Current State. Three status-block/pack variants are the kind of edge-case surface history lesson 5 said to remove, not add, in 3.0a. Private making `pack --at` unavailable is even worse for 'reviewers from other labs must be able to read it'.",
+    "why_it_matters": "Hybrid users get a false privacy guarantee and a pack that the design's review path does not consider complete. Implementers pay three render paths to fail both goals.",
+    "severity": "major",
+    "suggested_fix": "If Hybrid is forced anyway (not recommended; see F1), gitignore only `session_context.md` as 2.0 did, keep `state.md` tracked or accept that Hybrid is incompatible with commit-pinned packs \u2014 and then do not use Hybrid on any install that must satisfy \u00a75.1 pack review. Do not add CLAUDE.md render variants in 3.0a.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F7",
+    "quote": "`committer` runs session-historian's capture if needed, then the renderer, then stages `diary/`.",
+    "issue": "'If needed' is undefined (no historian run this session? unstaged records? stale views?). Capture already has procedures that write applied/open queue rows; running it again at commit can duplicate rows or skip because the check is vague. Capture belongs at session end (\u00a74.3), not in committer. Startup already lists open queue rows with actions (\u00a74.2); `/tidy` as a second full queue UI is a duplicate prompt surface unless it is the only action path. The gap also names 'the existing skills' but only disposes tidy, committer, and the hook; startup, session-historian, bootstrap, and list are the ones 3.0a actually changes.",
+    "why_it_matters": "A second capture path is a new producer of queue rows without the uniqueness story L1 claims will live in code. Duplicate queue UX will drift. Unmentioned skills will be rewritten ad hoc mid-pilot.",
+    "severity": "major",
+    "suggested_fix": "Change L4: committer only renders (or calls the render tool) and stages `diary/` (respect gitignore). Do not run capture. Keep `/tidy` as the owner-driven queue walk; startup lists open rows and points at `/tidy` rather than implementing actions twice. Hook unchanged is fine (do not pull in the deferred watermark). Explicitly list 3.0a edits to startup, session-historian, and bootstrap as in-scope skill work, not as a later surprise.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F8",
+    "quote": "Many 2.0 installs, including this repo's own diary, don't use it.",
+    "issue": "Verified facts: the owner is the only user of both real installs; this repo is a third diary without memstore. Install A has a 33 MB store; Install B has enhanced memory on. 'Many 2.0 installs don't use it' is 1 of 3 known diaries, stated as if it were a deployed-base constraint.",
+    "why_it_matters": "It inflates the cost of a required Python package and the value of the no-store live pilot. The real 3.0a users are Install B (has the store) and optionally this repo.",
+    "severity": "minor",
+    "suggested_fix": "Restate as: this repo's diary does not use memstore; both long-running installs do. Do not let that sentence justify extra packaging or a second live migration.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "gpt:F1",
+    "quote": "\"Create a core `memtoad` Python package with no third-party dependencies ... It owns records, the queue, the renderer, the manifest, `pack`, and migration. chroma becomes an optional extra (`memtoad[search]`)\"",
+    "issue": "This leaves the mandatory migration path for enhanced-memory installs unspecified and likely nonfunctional. The pilot is Install B with enhanced memory, and the design requires migration to export compacted text from `chroma.sqlite3` and verify it byte-for-byte. A stdlib-only installation cannot read that store unless the migration command explicitly requires the Chroma extra or invokes a retained compatible exporter.",
+    "why_it_matters": "The proposed pilot cannot satisfy the lossless-export exit criterion using the advertised core install. Calling the dependency an optional \"search\" extra also obscures that it is required for migration of a supported class of 2.0 installations.",
+    "severity": "critical",
+    "suggested_fix": "Change L1, not its core-package conclusion: keep the stdlib core for records/rendering/Markdown-only migration, but make `memtoad migrate` detect a legacy Chroma store and fail clearly unless `memtoad[chroma]` (or an explicitly retained `memstore export` compatibility tool) is installed. Test both the Chroma-backed and no-store migration paths. Do not describe the Chroma dependency as search-only if migration needs it.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F2",
+    "quote": "\"YAML front matter via a minimal, restricted subset parser, or ship JSON-compatible YAML\"",
+    "issue": "Neither option defines a compatible record format. The agreed schema is ordinary YAML-looking front matter, including unquoted dates, flow collections, and inline mappings. JSON-compatible YAML would reject examples in the agreed design unless the schema and migration output change; a home-grown restricted YAML parser needs a precise grammar, validation behavior, escaping rules, and duplicate-key policy.",
+    "why_it_matters": "A vague custom parser creates a new, high-risk implementation surface precisely in the portable source-of-truth format. Different tools or future hand edits can parse the same records differently, undermining determinism and lossless migration.",
+    "severity": "major",
+    "suggested_fix": "Choose one format before implementation. The lowest-complexity no-dependency option is to require strict JSON syntax inside the front-matter delimiters, update the schema/examples, and have migration emit it; otherwise specify the exact supported YAML subset and reject all other syntax with actionable errors. Add round-trip and malformed-input tests rather than implementing an open-ended YAML parser.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F3",
+    "quote": "\"Hybrid: `records/state.md` and its rendered `session_context.md` are gitignored.\"",
+    "issue": "This reintroduces local scope in 3.0a despite the agreed design's explicit constraint that \"all records are tracked in 3.0a\" and its decision to defer local scope to 3.0b. It is not just preservation of a 2.0 bootstrap label: it changes source-of-truth, rendering, manifest, and commit-pinned-pack semantics.",
+    "why_it_matters": "The proposal adds a second scope model without the 3.0b safeguards: tracked views and packs must never read local records, tracked-to-local relations must be prohibited, and uncertain scope must not silently become local. It therefore increases the chance of divergent views and accidental disclosure while bypassing the evidence trigger intended for this feature.",
+    "severity": "critical",
+    "suggested_fix": "Replace L2 for 3.0a with Shared as the only supported migrated mode. Keep existing Hybrid and Private 2.0 installs on 2.0 until local scope is justified by `needed-local` misses and built with the stated 3.0b requirements. Test the no-store parser using a fixture or a temporary Shared clone of this repo's diary rather than using Hybrid as an unsupported production mode.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F4",
+    "quote": "\"Decisions, lessons, goals, `queue.yaml`, `reviews.yaml`, `misses.md` and the manifest are tracked.\"",
+    "issue": "Ignoring only `state.md` does not establish that Hybrid preserves private work state. Queue `evidence`, unresolved-capture suspects, miss descriptions, review locations, record text, and even manifest churn can encode facts originating in a private session. No redaction, scope classification, or rule prevents session-historian from placing such facts in one of the newly tracked artifacts.",
+    "why_it_matters": "The stated rationale for Hybrid is private work state, but the newly introduced queue and miss log create more disclosure channels than 2.0 had. The owner may reasonably assume the mode is private when the design provides no mechanism to make that true.",
+    "severity": "major",
+    "suggested_fix": "Do not claim Hybrid privacy in 3.0a. If Hybrid is later built, define field-level handling for private evidence and misses, prohibit tracked records from depending on local facts, and test that a tracked render, manifest, and commit-pinned pack cannot reveal local-state content.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F5",
+    "quote": "\"The hook is unchanged in 3.0a. It still checks only that `diary/` is staged.\"",
+    "issue": "This is incompatible with the proposed mode matrix. In Private mode all of `diary/` is ignored, and in Hybrid a session may change only ignored `state.md` and `session_context.md`; in either case the existing hook can deny an otherwise valid code commit because no tracked diary file can be staged. Conversely, staging any unrelated stale diary change satisfies it.",
+    "why_it_matters": "The proposed modes can make normal commits impossible or encourage staging stale artifacts merely to pass the hook. The hook then adds friction without providing the intended capture/render guarantee.",
+    "severity": "major",
+    "suggested_fix": "If L2 is replaced with Shared-only 3.0a, retaining the hook unchanged is acceptable as an explicitly weak legacy guard. If multiple modes remain, change the hook's applicability and tests per mode, including an explicit exemption for ignored-only/private diaries; do not silently retain a rule that cannot be satisfied.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F6",
+    "quote": "\"Migration defaults every record to `detail`. Claude then proposes a short list of candidate principles (target: roughly 10 to 20 per install ...), and the owner approves or edits that list as one batch before the shadow render.\"",
+    "issue": "The batch approval can validate proposed promotions but provides no way to validate omissions. Since the default suppresses full text from the primary rendered views, an omitted durable rule is hidden behind an Index line. The numeric target is advisory, but it can still anchor the proposer toward a cap unrelated to the actual durable rules in an install.",
+    "why_it_matters": "This is a predictable false-negative path for the very information the renderer is meant to make prominent. Later `detail-missed` reports are a weak correction because the owner must first need the hidden rule and recognize that it existed.",
+    "severity": "major",
+    "suggested_fix": "Change L3 modestly rather than adding a hard budget: retain conservative `detail` defaults, but require the migration shadow-render review to include an owner decision on whether all rules needed at startup are shown in full, with iterative additions allowed and no 10\u201320 anchoring target. Record the reasons for both promotions and any deliberate decision to leave a plausible candidate as detail.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F7",
+    "quote": "\"This repo's own diary migrates as a second, small pilot ... It exercises the no-store migration path ... and the Hybrid rules from L2, which the pilot install ... does not.\"",
+    "issue": "This does not satisfy the agreed migration requirement to shadow-render both the pilot install and \"the most divergent install.\" The repo diary is described as a small Hybrid, no-store case; it is not identified as the most divergent existing install, while Install A is the large legacy/store-backed installation with the greatest migration-risk evidence.",
+    "why_it_matters": "A small no-store migration can usefully test a parser branch, but it cannot stand in for the required comparison against the installation most likely to expose loss, label-conversion, queue-seeding, or rendering regressions. The release plan could otherwise declare readiness without performing a stated exit prerequisite.",
+    "severity": "major",
+    "suggested_fix": "Change L5 to retain the branch-only pilot and the small no-store compatibility test, but explicitly schedule and require the design's shadow render and owner review for Install A (or demonstrate, with facts, that another named install is more divergent). Label the repo migration as a compatibility test, not a substitute for that required shadow render.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "r1-grok:N1",
+    "raised_by": "grok",
+    "severity": "major",
+    "quote": "Unmapped text is never dropped. It goes verbatim into `state.md` under \"Carried over from 2.0, not yet sorted\" (in `local/` or `records/` by mode)",
+    "issue": "In Hybrid, state.md is local, so unmapped lines from a tracked 2.0 file are written into local/. That contradicts L6's own rule that a tracked 2.0 file produces only tracked records, and it drops shared leftover text out of the team's repo.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-grok:N2",
+    "raised_by": "grok",
+    "severity": "major",
+    "quote": "An entry shown in full today (not compacted) becomes `principle`. A compacted entry, digest only today, becomes `detail`.",
+    "issue": "\"Shown in full today\" and \"not compacted\" are different predicates on Install A (store plus Index-only startup wrapper). The mechanical rule is therefore ill-defined on the most-divergent install, so a shadow mismatch can still be a wrapper/altitude difference rather than a migration error.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-grok:N3",
+    "raised_by": "grok",
+    "severity": "minor",
+    "quote": "In `local/`: `state.md`, `misses.md`, and the rendered `session_context.md`. These are the 2.0 Hybrid file plus the one new file built from session events.",
+    "issue": "Three local files are counted as two; state.md is neither the 2.0 ignored view nor the miss log.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-gpt:N1",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "**All records are tracked in 3.0a.** The diary is already tracked; local scope is a 3.0b feature (\u00a75).",
+    "issue": "The attached agreed design still normatively requires Shared-only tracking, while L2 implements local roots and Hybrid/Private behavior in 3.0a. The owner decision may justify changing that rule, but the design has not been revised to remove or qualify this contradiction.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-gpt:N2",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "Each entry is a Markdown file with front matter in `diary/records/`, in `decisions/`, `lessons/`, `goals/`, and `state.md`:\n\n```yaml",
+    "issue": "L1 says the design examples were converted to strict JSON, but the supplied current design still declares YAML front matter and elsewhere names `queue.yaml` and `reviews.yaml`. Implementers have conflicting authoritative formats and paths.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-gpt:N3",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "Unmapped text is never dropped. It goes verbatim into `state.md` under \"Carried over from 2.0, not yet sorted\" (in `local/` or `records/` by mode), and the shadow render shows it.",
+    "issue": "In Hybrid, `state.md` is always local. Therefore an unmapped line from a tracked 2.0 decisions or lessons file is moved into local state, contradicting L6's later rule that a tracked 2.0 file produces only tracked records. This can remove tracked historical material from pinned packs despite the claimed tracking-preserving migration.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-grok:N1",
+    "raised_by": "grok",
+    "severity": "critical",
+    "quote": "The shadow render compares against stock 2.0 startup content for the same diary, not against a local wrapper's output. A difference is then a migration error, not an altitude choice.",
+    "issue": "3.0 views cannot equal stock 2.0 startup: compacted entries are digests there and Index lines here, and L6 also injects a 'Carried over from 2.0' section into views. Shadow diffs therefore still mix format, carried text, and real loss, so the check L3 claims is diagnostic is not, including on the store-backed installs exit criterion 1 depends on.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-grok:N2",
+    "raised_by": "grok",
+    "severity": "major",
+    "quote": "When it converges and the owner approves it, the design doc becomes revision 5 with these exact changes, and until then this file governs where they differ:",
+    "issue": "The list is not exact. It omits the diary/local/ two-root layout, Hybrid/Private placement of misses.md and session_context.md (design \u00a74.9 still tracks misses.md), pack --at/--worktree mode behavior, and the Hybrid/Private exception to \u00a74.5 'state.md history is git'. Applying only the listed edits would leave those contradictions.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-grok:N3",
+    "raised_by": "grok",
+    "severity": "minor",
+    "quote": "The decisions and reasons, including deliberate non-promotions, go in that session's state entry and so stay in git history (local history in Hybrid and Private).",
+    "issue": "In Hybrid and Private, state.md is gitignored, so these reasons are not in git history. 'Local history' is undefined.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-gpt:N1",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "**Scope matches the old tracking.** A 2.0 file that was tracked produces only tracked records, and an ignored one only local records. The check compares the old `.gitignore` coverage with the new placement.",
+    "issue": "This conflicts with the required conversion of compaction flags from 2.0 session_context into queue rows. In Hybrid, session_context is ignored, but L2 places queue.json only in tracked records/ and defines no local queue. The migration must therefore either put ignored content into a tracked queue or fail its stated scope-preservation rule. It also conflicts with L2's assertion that tracked queue evidence cannot carry session text.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-gpt:N2",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "The decisions and reasons, including deliberate non-promotions, go in that session's state entry and so stay in git history (local history in Hybrid and Private).",
+    "issue": "state.md is explicitly gitignored in Hybrid and Private, so writing these decisions there does not put them in git history. No alternative local version-history mechanism is defined, making the stated persistence/audit claim false for those modes.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  }
+]

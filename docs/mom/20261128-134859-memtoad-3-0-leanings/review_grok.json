@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "id": "F1",
+      "quote": "- `queue.yaml` becomes `queue.json`, and queue evidence must be verbatim from named records;\n  - in Hybrid, compaction flags are not converted automatically (L6).",
+      "issue": "This governing change-list still states the two rules round 3 rejected. The unreviewed fixes (and L2/L6 bodies) now convert Hybrid flags into local queue rows and allow evidence from same-scope `carried` records, not only named records. The file says it governs where it differs from the design, but it now differs from itself.",
+      "why_it_matters": "An implementer or a later design-rev-5 edit that follows the section index will rebuild the disputed Hybrid-exception and the Shared migrate-then-check deadlock. Fixes 2 and 3 do not close round 3 until this list matches them.",
+      "severity": "critical",
+      "suggested_fix": "Rewrite the \u00a74.2 bullets to: evidence must occur verbatim in a record of the row's own scope (including `carried`); Hybrid compaction flags are converted into `local/queue.json` rows, not tracked rows. Point \u00a74.8's 'Hybrid compaction-flag rule' at that same sentence."
+    },
+    {
+      "id": "F2",
+      "quote": "Every non-blank line of every 2.0 diary file must be accounted for in the report, as one of three things:\n  - (a) carried verbatim into a named record;\n  - (b) converted, either a 2.0 heading label into front matter or a compaction flag into a queue row, with the mapping listed;\n  - (c) **unmapped**.",
+      "issue": "The trichotomy is exclusive ('one of three'), and (b) accounts for a compaction-flag line as converted-into-a-row. Unmapped-only text is what goes into the per-file `carried` record. That means flag lines need not appear in `records/carried/session_context.md` / `local/carried/session_context.md`. Fix 3's evidence home ('Shared flag rows quote `records/carried/session_context.md`') then does not exist, and `check` deadlocks again on the pilot path.",
+      "why_it_matters": "The Shared evidence deadlock was a round-3 major. The body paragraphs assume flag text is in `carried`; the coverage rule can drop it. Two readings, one of which reopens grok's second new issue and gpt's second new issue.",
+      "severity": "major",
+      "suggested_fix": "Make line accounting non-exclusive for derived artifacts: every line is (a), (b-heading), or (c\u2192carried); a compaction flag is an extra derived queue row and the flag line is still copied into that source file's `carried` record so evidence can quote it. Say so in one place, not in conflicting paragraphs."
+    },
+    {
+      "id": "F3",
+      "quote": "A local row may name tracked records, because relations from local to tracked are allowed.",
+      "issue": "L1 still requires 'one open row per key' with no per-queue qualifier. Hybrid migration can emit a tracked prose-override row and a local compaction-flag row that share `(subject, by: null)`. `check` is unspecified: global uniqueness fails migration; per-queue uniqueness shows the same override twice at startup, and applying one does not close the other. Applying the local row restates a tracked record while the applied history stays gitignored, so `pack --at` never sees it.",
+      "why_it_matters": "Fix 2 introduces a second queue that can name tracked subjects. Without a stated invariant, Hybrid (this repo's real case) either fails `check` after migrate or silently splits one override across scopes\u2014the failure mode the local queue was added to avoid.",
+      "severity": "major",
+      "suggested_fix": "State that uniqueness is per queue, not global. Add one Hybrid rule: startup still shows both; applying/dismissing does not auto-close the other row; `pack --at` includes only the tracked queue. Do not add cross-queue auto-resolution."
+    },
+    {
+      "id": "F4",
+      "quote": "- **Hybrid:** in `local/`, three files:\n    - `state.md`, the source of what 2.0 kept in the ignored `session_context.md`;\n    - its rendered view `session_context.md`;\n    - `misses.md`, which is new and built from session events.",
+      "issue": "After fixes 2 and 5 this list is false. Hybrid `local/` also has `queue.json`, `.render-manifest.json`, and `carried/`. The 'also keeps' sentence does not replace the 'three files' claim. L2's 'no local kind (state, misses) can be a subject\u2026' parenthetical also omits `carried`.",
+      "why_it_matters": "Same leftover-claim pattern grok already flagged for 'reproduces 2.0'. The sentinel test ('every local file') and bootstrap layout will miss the new files if they follow this list.",
+      "severity": "minor",
+      "suggested_fix": "Replace 'three files' with the full Hybrid `local/` set, and list `carried` among kinds that cannot be relation targets."
+    },
+    {
+      "id": "F5",
+      "quote": "- **\u00a74.6:**\n  - `reviews.yaml` becomes `reviews.json`;\n  - in Hybrid, `pack --at` holds tracked content only, and `--worktree` is written outside the repo;\n  - in Private, only `--worktree` exists.",
+      "issue": "Design \u00a74.6 still requires the pack to contain every open queue row. The change list never says which queue(s) `--at` vs `--worktree` include. Combined with \u00a73 dropping 'and in every review pack' from the override promise, Hybrid local flag rows have no specified pack path.",
+      "why_it_matters": "Round 3 asked that known overrides remain rows with actions, including for reviewers. Startup (fix 4) covers the working agent; pinned packs on Hybrid still omit the new local queue unless this is written down.",
+      "severity": "minor",
+      "suggested_fix": "One line: `pack --at` includes the tracked queue only; `pack --worktree` includes both queues (Private: the local queue). Keep the \u00a73 promise as startup-first, and point pack completeness at this line."
+    },
+    {
+      "id": "F6",
+      "quote": "startup: open rows from both queues first (tracked and, in Hybrid and Private, local)",
+      "issue": "\u00a73 says 'There are two queues' unconditionally. Shared has no local queue; Private has no tracked queue. 'Both' is wrong in two of three modes.",
+      "why_it_matters": "Does not reopen a dispute, but bootstrap/`check`/startup will disagree about whether empty extra queues must exist.",
+      "severity": "minor",
+      "suggested_fix": "Mode table: Shared reads `records/queue.json` only; Hybrid reads both; Private reads `local/queue.json` only. Do not create a dummy second queue."
+    }
+  ],
+  "strongest_counterargument": "The five fixes close round 3 only in the L2/L4/L6 narrative. The section that this file says governs design edits still records the old Hybrid-non-conversion and named-record evidence rules, and L6's exclusive (a)/(b)/(c) accounting still lets flag lines never enter `carried`, which revives the Shared check deadlock the evidence fix claimed to remove.",
+  "overall_assessment": "The leaning bodies do answer every round-3 dispute and new issue at the right weight: a Hybrid local queue is the minimum that keeps flags from becoming advice without tracking ignored text, and the local manifest and wording fixes are not overbuilt. They do not yet close the round, because the \u00a74.2 change list and the coverage trichotomy contradict those bodies and would reimplement the disputed behavior. Align those two passages, state that queue-key uniqueness is per queue, and the five fixes can stand."
+}

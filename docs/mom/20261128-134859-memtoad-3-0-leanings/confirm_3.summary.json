@@ -1,0 +1,305 @@
+{
+  "round": 3,
+  "disputed": 0,
+  "total": 16,
+  "table": [
+    {
+      "id": "grok:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F2",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The provenance-based migration-evidence exception consistently preserves exclusive coverage accounting without adding a carried duplicate."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F3",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The global-key alternative is a valid, lighter resolution of duplicate cross-queue overrides, and the placement and pack consequences are stated."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F4",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F5",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F6",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Although it does not merge later cross-scope evidence, retaining the first row and mapping later migration discoveries avoids both duplicate work and local-text leakage into tracked rows."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F2",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F3",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-grok:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-grok:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-gpt:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The report-only collision mapping now avoids both a second local row and inappropriate local carried content."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-gpt:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-gpt:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-gpt:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r2-grok:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r2-grok:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r2-gpt:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    }
+  ],
+  "new_issues": {
+    "grok": [
+      {
+        "quote": "The row stays where it was first written: moving it could carry local evidence into a tracked file.",
+        "issue": "First-writer plus L6's collision rule (only 'a flag whose key already has an open row in the tracked queue') disagree unless tracked prose is converted before flags. Migration order is unspecified; design \u00a74.8 even lists flags before prose. Flag-first leaves the only row in local/queue.json, so pack --at omits a known Hybrid override. State one deterministic placement (e.g. prefer the tracked row when both discoveries exist).",
+        "severity": "major"
+      },
+      {
+        "quote": "Either way the flag is a queue row, shown first at startup with its actions.",
+        "issue": "Same paragraph says the collision flag 'gets no second row' / \u00a74.2 says it 'gets no row'. 'Either way the flag is a queue row' can be read as still emitting a row and would rebuild the duplicate-key case the exception exists to stop. Drop or reword to: the override is already represented by the existing tracked row.",
+        "severity": "minor"
+      }
+    ],
+    "gpt": [
+      {
+        "quote": "\"Every known override is one row in the queue of its scope, shown first at every startup until applied or dismissed.\"",
+        "issue": "This \u00a73 replacement remains unqualified for the Hybrid collision explicitly defined in L6: a flag from an ignored/local source gets no local row when its key already has an open tracked row. The existing tracked row is shown and handles the override, but it is not a row in the flag's source scope. Add the same collision qualification here, or say that later same-key evidence does not establish a separate override.",
+        "severity": "minor"
+      }
+    ]
+  },
+  "overall": {
+    "grok": "not_converged",
+    "gpt": "converged"
+  },
+  "unusable_reviewers": []
+}

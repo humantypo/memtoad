@@ -1,0 +1,22 @@
+{
+  "artifact": "docs/memtoad-3.0-leanings.md",
+  "brief": "Revision 6 of six implementation leanings for the agreed Memtoad 3.0a design. L1-L6 were reviewed over three confirm rounds (22 of 24 findings agreed); the final round's disputes and new issues (attached as confirm_3.summary.json) were fixed afterwards in the five items listed under 'Unreviewed fixes' at the end, and those are what this pass is for. Decision asked: do those five fixes close the round-3 disputes and new issues without opening new contradictions with the rest of L1-L6 or the design? The author tends to overbuild: flag any fix heavier than the problem needs. Don't re-raise points already agreed unless a fix broke them.",
+  "context": [
+    "docs/memtoad-3.0-design.md",
+    "docs/memtoad-3.0-design-history.md",
+    "docs/memtoad-3.0-leanings-facts.md",
+    "docs/mom/20261128-101501-leanings/confirm_3.summary.json"
+  ],
+  "reviewers": {
+    "grok": {
+      "provider": "xai",
+      "model": "grok-4.6"
+    },
+    "gpt": {
+      "provider": "openai",
+      "model": "gpt-5.6-terra",
+      "reasoning_effort": "high"
+    }
+  },
+  "started": "2026-11-28T13:48:59"
+}

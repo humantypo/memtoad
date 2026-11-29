@@ -1,0 +1,114 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [
+    {
+      "quote": "The row stays where it was first written: moving it could carry local evidence into a tracked file.",
+      "issue": "First-writer plus L6's collision rule (only 'a flag whose key already has an open row in the tracked queue') disagree unless tracked prose is converted before flags. Migration order is unspecified; design \u00a74.8 even lists flags before prose. Flag-first leaves the only row in local/queue.json, so pack --at omits a known Hybrid override. State one deterministic placement (e.g. prefer the tracked row when both discoveries exist).",
+      "severity": "major"
+    },
+    {
+      "quote": "Either way the flag is a queue row, shown first at startup with its actions.",
+      "issue": "Same paragraph says the collision flag 'gets no second row' / \u00a74.2 says it 'gets no row'. 'Either way the flag is a queue row' can be read as still emitting a row and would rebuild the duplicate-key case the exception exists to stop. Drop or reword to: the override is already represented by the existing tracked row.",
+      "severity": "minor"
+    }
+  ],
+  "overall": "not_converged",
+  "summary": "The listed findings are read correctly and the governing list, exclusive (b) accounting, mode table, pack/--since rules, and report-only collision all match L2/L6. Convergence still fails on an order hole the global first-writer fix opened: L6 collision only covers tracked-then-flag, so an unspecified (or flag-first) migrate can park the sole row in the local queue and drop it from pack --at. The leftover 'Either way the flag is a queue row' line should be tightened so it cannot recreate a second row."
+}
