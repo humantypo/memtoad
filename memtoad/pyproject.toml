@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memtoad"
+version = "0.1.0"
+description = "Memtoad 3.0 records tool: checks, renders, packs and migrates a diary of Markdown records. Standard library only."
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+memtoad = "memtoad.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["memtoad*"]

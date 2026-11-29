@@ -135,8 +135,7 @@ They sit under `diary/records/` (tracked) or `diary/local/` (gitignored), depend
   "level": "principle",
   "supersedes": [],
   "retired": null,
-  "status": null,
-  "proposed_status": null,
+  "revisit": null,
   "index": "Retries use exponential backoff",
   "digest": null
 }
@@ -146,15 +145,52 @@ Full text: the rule, the reason, the exact names, the prohibitions.
 
 | Field | Meaning |
 |---|---|
-| `id` | Stable, never reused. Migrated records keep their 2.0 slug. |
+| `id` | Stable, never reused, unique across every kind and both roots, as in 2.0. Migrated records keep their 2.0 slug. The file is named `<id>.md`; `state.md` has the id `state`. |
 | `kind` | `decision`, `lesson`, `purpose`, `objective`, `non-goal`, `state` or `carried`. |
+| `date` | `YYYY-MM` or `YYYY-MM-DD`. Month precision keeps 2.0 dates such as "June 2026" exact. |
 | `level` | `principle` or `detail`. |
 | `supersedes` | Ids this entry replaces, in whole. |
 | `retired` | `null`, or `{"date": "2026-11", "reason": "..."}`. |
+| `revisit` | `null`, or a date. On a decision it marks a deferral; on a non-goal, when to look again (§4.5). |
 | `status` | Objectives only: `planned`, `in progress`, `done` or `dropped`. |
 | `proposed_status` | Objectives only: `{"to": "done", "date": "2026-11-27"}`. |
 | `index` | The entry's one-line Index text. Migration carries the 2.0 Index line here verbatim. |
 | `digest` | The 2.0 digest of a compacted entry, carried verbatim; otherwise `null`. |
+| `source` | Carried records only: the 2.0 file the text came from. |
+
+**Fields by kind.** `id`, `kind` and `date` are required for every kind. A field missing from the file takes its
+default (`null`, or `[]` for `supersedes`). A field that isn't allowed for the kind is an error.
+
+| Kind | Required | Allowed |
+|---|---|---|
+| `decision` | `level` | `supersedes`, `retired`, `revisit`, `index`, `digest` |
+| `lesson` | `level` | `supersedes`, `retired`, `index`, `digest` |
+| `purpose` | — | `supersedes`, `retired`, `index` |
+| `objective` | `status` | `proposed_status`, `supersedes`, `retired`, `index` |
+| `non-goal` | — | `supersedes`, `retired`, `revisit`, `index` |
+| `state` | — | — |
+| `carried` | `source` | — |
+
+**The file format.** The front matter is valid because a JSON string can't hold a raw newline:
+
+- Line 1 is exactly `---`, and the front matter ends at the first line after it that is exactly `---`.
+- Everything after that line is the body, kept byte for byte, with no whitespace or final-newline normalisation.
+- Files are UTF-8 with `\n` line endings. A byte-order mark or a `\r` in the front matter is an error.
+- Duplicate keys, `NaN` and `Infinity` are rejected.
+- Files are written with sorted keys, two-space indentation and non-ASCII kept as is. **Canonical form is a
+  formatting rule only:** the fields as written, so a field left at its default may be omitted. `check` warns on a
+  file that isn't canonical.
+- Files are written atomically (a temporary file, then a rename), so a crash can never truncate a queue.
+
+**A record's text hash** is `sha256:` plus the hex SHA-256 of its body's UTF-8 bytes. Front matter isn't part of it, so
+a change of level, a new `supersedes` or a retirement doesn't count as a change of text (§4.2).
+
+`misses.md` is a plain log, not a record (§4.9).
+
+**Nothing under a root is skipped silently.** A root holds `state.md`, the four record directories with `<id>.md`
+files directly inside them, and the known files `queue.json`, `reviews.json`, `.render-manifest.json`, `misses.md`
+and `session_context.md`. `check` warns on anything else, so a misnamed file or directory can't drop out of the
+records unnoticed.
 
 - **Whether an entry applies has no positive status.** An entry is in force unless another record supersedes it or it
   is retired, as in 2.0. The inverse ("superseded by") is computed, not stored. An objective's `status` records
@@ -231,7 +267,17 @@ possible override:
   "known since after this commit", including for work not yet committed.
 - **Rows are never deleted.** Applied and dismissed rows stay as history.
 - **A dismissed row reopens** when any named record's text hash changes, because the dismissal was a judgement about
-  those texts. `memtoad check` finds such rows and sets them back to `open`.
+  those texts.
+  - The named records are `subject` and `by`, or `by` and `suspects` for an unresolved capture.
+  - `memtoad check` compares the hashes recorded at dismissal with the current ones, and sets a changed row back to
+    `open`.
+  - It keeps `reason` and `hashes` as history, so an open row with a `reason` is a reopened one.
+  - `check` rewrites a queue file only when it reopens a row. It writes the rows sorted by number.
+  - Rows that should reopen are always reported. They are written only when the diary has no errors, so `check`
+    never rewrites a queue in a diary it can't fully read.
+- **Row ids are unique across every queue the mode has.** The next id is the highest number in any queue plus one.
+- **The evidence rule is checked strictly on open rows.** On an applied or dismissed row, evidence the records no
+  longer contain is a warning, because a later edit to a record can't be allowed to break settled history.
 - **Applying a row has three outcomes:**
   - **retire** the subject (one step);
   - **supersede** it with an existing record (one step);
@@ -486,6 +532,9 @@ built to the requirements §5.2 records for local scope.
 
 - **Two roots with the same schema:** `diary/records/` (tracked) and `diary/local/` (gitignored by bootstrap and
   migration).
+- **The mode is derived, not stored.** It is Shared when only `records/` exists, Hybrid when both exist, and Private
+  when only `local/` exists. `check` verifies it with `git check-ignore`: `records/` must not be ignored, and `local/`
+  must be. That check is the leak invariant itself, so no mode flag can drift from what git actually does.
 - **Scope comes from the mode and the record's kind.** No record has its own scope flag, so no record's scope can be
   uncertain or silently local.
 

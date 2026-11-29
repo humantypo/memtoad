@@ -115,6 +115,25 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   1. `migrate` processes tracked sources before ignored ones, so a colliding row is always the tracked one.
   2. §3 says each override has exactly one open row, in the scope where it was first found.
   3. A Hybrid flag that collides with an existing row is described as "in a queue row", not as a row of its own.
+- **Settled at the start of the build, not reviewed** (design §4.1, §4.2, §4.11). Step 1 exposed gaps the schema
+  couldn't be validated without:
+  - a table of fields by kind;
+  - month-precision dates;
+  - a `revisit` field;
+  - a `source` field on carried records;
+  - the exact file format;
+  - a record's text hash, which covers the body only;
+  - what reopening keeps;
+  - row ids unique across queues;
+  - the evidence rule, strict only on open rows;
+  - the mode, derived from which roots exist and verified with `git check-ignore`;
+  - canonical form as a formatting rule only;
+  - unexpected files under a root are reported;
+  - a reopen is held back while there are errors;
+  - atomic writes.
+
+  2.0's `make_slug` only produces `[a-z0-9-]`, so every 2.0 slug is a valid id. One edge case remains for step 2: a
+  heading with no letters or digits would give an empty slug.
 - **Folding the leanings into the design was not reviewed either.** Revision 5's text is a rewrite of the leanings
   into the design's sections. The leanings file stays as the reviewed source.
 - **Exit criterion 5 of 3.0a** (design §5.1) calls for a cross-model review of a real pack at the end of the pilot.

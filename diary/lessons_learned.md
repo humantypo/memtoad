@@ -8,6 +8,14 @@ heading like a decision, never deleted.
 
 ---
 
+## escape-sequences-can-land-as-literal-characters (November 29, 2026)
+
+**Rule**: After writing code that names an invisible character by its escape (`\ufeff`, zero-width spaces, `\u00a0`), grep the file for the escape text itself. If it isn't there, the character was written literally; replace it with the escape.
+
+**Why**: in memtoad's `fmt.py`, `text.startswith("\ufeff")` was written as a literal byte-order mark between the quotes. The code worked, and the tests for rejecting a BOM passed, so nothing failed. But the check was invisible in the editor and in diffs, and a later edit could delete or retype it without anyone seeing. It was found only because `grep -n ufeff` returned nothing.
+
+---
+
 ## check-before-the-side-effect (November 18, 2026)
 
 **Rule**: A guard against an irreversible side effect must run before the call that causes it. Find out what the call does on its own (open, connect, import, init) before placing the check after it.

@@ -30,6 +30,7 @@ skills/
   list/SKILL.md                       — command listing
 commands/
   bootstrap.md / startup.md / ...     — slash command wrappers
+memtoad/                              — 3.0 records tool, in development (stdlib only, Python 3.9+): src/memtoad/ (formats, check), tests/ (python3 -m unittest discover -s memtoad/tests)
 memstore/                             — optional Python package for enhanced memory (pip install from the git subdirectory)
   src/memstore/                       — store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
   tests/                              — python -m pytest memstore/tests (stub embedder, no model download)

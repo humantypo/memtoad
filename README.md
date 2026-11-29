@@ -159,6 +159,10 @@ memtoad/
 │   ├── skill-inventory.md
 │   ├── tidy.md
 │   └── list.md
+├── memtoad/                        # 3.0 records tool, in development on release/3.0 (stdlib only, Python 3.9+)
+│   ├── pyproject.toml
+│   ├── src/memtoad/                # strict-JSON record and queue formats, `memtoad check`; render/pack/migrate to come
+│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor)
 ├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
 │   ├── pyproject.toml
 │   ├── src/memstore/               # store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
