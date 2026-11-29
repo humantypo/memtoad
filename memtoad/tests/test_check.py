@@ -330,7 +330,7 @@ class Cli(kit.DiaryCase):
         self.assertTrue(os.path.exists(old))
 
     def test_unbuilt_commands(self):
-        for name in ("render", "pack", "migrate"):
+        for name in ("render", "pack"):
             code, _, err = self.run_cli(name)
             self.assertEqual(code, 2)
             self.assertIn("not built yet", err)

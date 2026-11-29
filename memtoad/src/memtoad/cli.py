@@ -6,13 +6,12 @@ import argparse
 import os
 import sys
 
-from memtoad import __version__, check
+from memtoad import __version__, check, migrate
 
 # Commands the design names that later build steps fill in (history doc §5).
 NOT_BUILT = {
     "render": "build step 5",
     "pack": "build step 9",
-    "migrate": "build steps 2 and 3",
 }
 
 
@@ -43,6 +42,31 @@ def cmd_check(args) -> int:
     return 1 if errors else 0
 
 
+def cmd_migrate(args) -> int:
+    try:
+        result = migrate.run(args.diary, args.out, export_path=args.export, date=args.date, tracking=args.tracking)
+    except migrate.MigrateError as exc:
+        print(f"memtoad migrate: {exc}", file=sys.stderr)
+        return 2
+    print(f"memtoad migrate: {_rel(args.diary)} -> {_rel(args.out)} (mode: {result.mode})")
+    for source in result.sources:
+        counts = {"a": 0, "b": 0, "c": 0}
+        for claim in source.claims.values():
+            counts[claim.category] += 1
+        print(f"  {source.rel} ({source.scope}): {counts['a']} verbatim, {counts['b']} converted, "
+              f"{counts['c']} carried")
+    print(f"  {len(result.records)} records" + (f", {result.export_used} archived texts from the export"
+                                                 if result.export_used else ""))
+    for message in result.errors:
+        print(f"error: {message}")
+    for message in result.warnings:
+        print(f"warning: {message}")
+    status = "verified; nothing written into the diary" if result.written and not result.errors else (
+        "FAILED verification" if result.written else "FAILED; nothing written")
+    print(f"{status}. Report: {_rel(os.path.join(args.out, migrate.REPORT_MD))}")
+    return 1 if result.errors else 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="memtoad", description="Memtoad 3.0 records tool.")
     parser.add_argument("--version", action="version", version=f"memtoad {__version__}")
@@ -52,6 +76,15 @@ def main(argv=None) -> int:
     chk.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
     chk.add_argument("--dry-run", action="store_true", help="report rows that would reopen, but write nothing")
     chk.set_defaults(func=cmd_check)
+
+    mig = sub.add_parser("migrate", help="migrate a 2.0 diary into a 3.0 records tree in an empty scratch directory")
+    mig.add_argument("--diary", default="diary", help="the 2.0 diary directory (default: diary)")
+    mig.add_argument("--out", required=True, help="an empty or new directory for the migrated tree and its report")
+    mig.add_argument("--export", help="the JSONL file from `memstore export`, for a diary with enhanced memory")
+    mig.add_argument("--date", required=True, help="the migration date, YYYY-MM-DD, used where 2.0 has no date")
+    mig.add_argument("--tracking", choices=migrate.TRACKINGS,
+                     help="the 2.0 tracking mode, when the diary isn't in a git repository")
+    mig.set_defaults(func=cmd_migrate)
 
     for name, step in NOT_BUILT.items():
         stub = sub.add_parser(name, help=f"not built yet ({step})")

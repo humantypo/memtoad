@@ -147,7 +147,7 @@ Full text: the rule, the reason, the exact names, the prohibitions.
 |---|---|
 | `id` | Stable, never reused, unique across every kind and both roots, as in 2.0. Migrated records keep their 2.0 slug. The file is named `<id>.md`; `state.md` has the id `state`. |
 | `kind` | `decision`, `lesson`, `purpose`, `objective`, `non-goal`, `state` or `carried`. |
-| `date` | `YYYY-MM` or `YYYY-MM-DD`. Month precision keeps 2.0 dates such as "June 2026" exact. |
+| `date` | `YYYY-MM` or `YYYY-MM-DD`. Month precision keeps 2.0 dates such as "June 2026" exact. `null` only on a decision or lesson that 2.0 had undated: migration never invents a date. |
 | `level` | `principle` or `detail`. |
 | `supersedes` | Ids this entry replaces, in whole. |
 | `retired` | `null`, or `{"date": "2026-11", "reason": "..."}`. |
@@ -483,6 +483,39 @@ directory. `--apply` writes it, and only when every check below passes.
 
 The tool ships with fixtures for each path: Shared with a store, Hybrid without a store, Private, and an install with
 an extra index source. Each fixture has a planted "odd" line that must come out unmapped and carried.
+
+**How the 2.0 files are read** (settled in build step 2):
+
+- **The command:** `memtoad migrate --diary DIR --out DIR --date YYYY-MM-DD [--export FILE] [--tracking MODE]`.
+  - `--out` must be empty or new, and outside the diary.
+  - `--date` is the migration date. It is used where 2.0 has no date, so output is deterministic.
+  - `--apply` arrives with build step 3, because until labels become front matter a migrated tree would show
+    labelled entries as in force.
+- **Tracking comes from git** (`git check-ignore` on each 2.0 file).
+  - Inside a repository git decides: a `--tracking` that disagrees stops the migration, and verification reads git
+    again rather than trusting the flag.
+  - Outside a repository, `--tracking` is required. Only 2.0's three modes are accepted: all tracked, only `session_context.md` ignored, or all ignored.
+  Anything else stops.
+- **Entries are split exactly as 2.0 split them.** The parser is a port of memstore's, and a parity test holds it to
+  the original. An entry runs to the next heading, so a line after an entry's closing `---` belongs to that entry.
+- **A compacted entry's full text comes from the export,** matched by its pointer. The pointer must be exactly
+  `mem:diary/<file>#<id>`, so the digest can be stored without it and the line rebuilt. Each export row that is a
+  diary entry must be claimed by exactly one record: a row nothing points to stops the migration. Other rows, such as
+  search chunks and project-specific sources, are counted in the report and not migrated.
+- **Index lines map to digests by position,** as 2.0 wrote them, and each must start with its digest's lead. On any
+  mismatch the Index lines are carried over unsorted, with a warning.
+- **Only 2.0's own region header lines are structure.** A customised header is carried.
+- **An entry with no slug stops the migration,** naming the line, and so does a slug used in both files.
+- **An undated entry keeps `date: null`** and is listed as a warning. Dates are never invented. 2.0 allowed undated
+  entries and sorted them last; the pilot install has 68 undated lessons.
+- **The session context:** the sections Arc, Current State and Most Recent Sessions become the state record.
+  Everything else is carried, including Open Items. The `Last updated` line gives the state's date, and `--date` is
+  the fallback.
+- **The report** (`migration-report.md` and `.json`, at the top of `--out`) gives line numbers, categories and targets.
+  It never quotes line text, so it can't leak local content.
+- **Verification is independent of the line ledger.** It re-reads the 2.0 files, the export and the written tree,
+  checks each line at its exact place in its record or field, checks each record's scope against its file's, and runs
+  `memtoad check` on the result.
 
 ### 4.9 The miss log
 `misses.md` is tracked in Shared (`diary/records/misses.md`) and local in Hybrid and Private (`diary/local/misses.md`),

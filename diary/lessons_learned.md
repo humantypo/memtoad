@@ -8,6 +8,14 @@ heading like a decision, never deleted.
 
 ---
 
+## git-reports-resolved-paths (November 29, 2026)
+
+**Rule**: Before comparing or relativising a path against one git printed (`rev-parse --show-toplevel`), pass both through `realpath`. git resolves symlinks, and `abspath` doesn't.
+
+**Why**: on macOS the temp directory is under `/var`, a symlink to `/private/var`. `memtoad migrate` computed each carried record's `source` with `relpath(abspath(file), toplevel)` and got `../../../../var/folders/…/diary/session_context.md` instead of `diary/session_context.md`. That is a wrong, machine-specific path written into a tracked record. Nothing errored; only a test asserting the exact value caught it.
+
+---
+
 ## escape-sequences-can-land-as-literal-characters (November 29, 2026)
 
 **Rule**: After writing code that names an invisible character by its escape (`\ufeff`, zero-width spaces, `\u00a0`), grep the file for the escape text itself. If it isn't there, the character was written literally; replace it with the escape.

@@ -132,6 +132,25 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - a reopen is held back while there are errors;
   - atomic writes.
 
+  Build step 2 settled how the 2.0 files are read (design §4.8, "How the 2.0 files are read"):
+  - the command's flags, with `--apply` waiting for step 3;
+  - tracking from git, which a disagreeing `--tracking` can't override;
+  - the ported parser, held to memstore's by a parity test;
+  - the export read in both directions;
+  - Index lines matched to digests by position;
+  - only 2.0's exact region headers counted as structure;
+  - a missing slug stops the migration, but an undated decision or lesson migrates with `date: null`, because the
+    pilot install has 68 undated lessons;
+  - which session-context sections become state;
+  - a report without line text;
+  - independent verification.
+
+  A read-only check of the real diaries' Markdown (counts only, no stores opened) found:
+  - no cross-file slug collisions (548 pointers in the two store-backed installs);
+  - Index lines and digests matching one to one, with no ", active" suffixes left;
+  - exact region headers and well-formed pointers;
+  - 68 undated lessons in the pilot install, hence `date: null`.
+
   2.0's `make_slug` only produces `[a-z0-9-]`, so every 2.0 slug is a valid id. One edge case remains for step 2: a
   heading with no letters or digits would give an empty slug.
 - **Folding the leanings into the design was not reviewed either.** Revision 5's text is a rewrite of the leanings

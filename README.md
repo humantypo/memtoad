@@ -161,8 +161,8 @@ memtoad/
 │   └── list.md
 ├── memtoad/                        # 3.0 records tool, in development on release/3.0 (stdlib only, Python 3.9+)
 │   ├── pyproject.toml
-│   ├── src/memtoad/                # strict-JSON record and queue formats, `memtoad check`; render/pack/migrate to come
-│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor)
+│   ├── src/memtoad/                # record and queue formats, `memtoad check`, `memtoad migrate` (to a scratch tree); render/pack to come
+│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries
 ├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
 │   ├── pyproject.toml
 │   ├── src/memstore/               # store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI

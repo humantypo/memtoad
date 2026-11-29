@@ -32,6 +32,9 @@ class Records(unittest.TestCase):
         self.bad(kit.decision("d", date="2026-13")[0], "invalid date")
         self.bad(kit.decision("d", date="2026-02-30")[0], "invalid date")
         self.bad(kit.decision("d", date="2026")[0], "invalid date")
+        self.ok(kit.lesson("l", date=None)[0])  # undated in 2.0
+        self.bad({"id": "p", "kind": "purpose", "date": None}, "invalid date")
+        self.bad({"id": "state", "kind": "state", "date": None}, "invalid date")
 
     def test_fields_by_kind(self):
         self.bad({"id": "x", "kind": "decision", "date": "2026-11"}, "missing required field 'level'")

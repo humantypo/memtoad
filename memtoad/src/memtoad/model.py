@@ -39,6 +39,9 @@ ALLOWED = {
 LEVELS = ("principle", "detail")
 STATUSES = ("planned", "in progress", "done", "dropped")
 
+# Kinds whose date may be null: 2.0 allowed undated decisions and lessons, and migration never invents a date.
+UNDATED_OK = ("decision", "lesson")
+
 # Kinds a relation may never point at: they aren't rules, and in Hybrid they are local (§4.11).
 NOT_TARGETS = ("state", "carried")
 
@@ -98,7 +101,7 @@ def validate_record(meta) -> list:
         return problems
     if "id" in meta and not (isinstance(meta["id"], str) and ID_RE.match(meta["id"])):
         problems.append(f"invalid id {meta['id']!r}: lowercase letters, digits, '.', '_' and '-' only")
-    if "date" in meta and not valid_date(meta["date"]):
+    if "date" in meta and not valid_date(meta["date"]) and not (meta["date"] is None and kind in UNDATED_OK):
         problems.append(f"invalid date {meta['date']!r}: use YYYY-MM or YYYY-MM-DD")
     if kind is None:
         return problems
