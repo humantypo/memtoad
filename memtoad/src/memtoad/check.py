@@ -1,14 +1,14 @@
 """`memtoad check` (design §4.10): validate records and queues, and reopen dismissed rows whose texts changed.
 
 Reopening is the only write `check` makes, and a queue file is rewritten only when one of its rows reopens.
-Mode and scope enforcement (§4.11: placement by mode, git check-ignore, the sentinel test) is build step 4.
+The mode and scope rules (§4.11) are in scope.py.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from memtoad import fmt, layout, model
+from memtoad import fmt, layout, model, scope
 
 
 @dataclass
@@ -16,6 +16,7 @@ class Report:
     diary: layout.Diary
     reopened: list = field(default_factory=list)  # (queue path, row id, reason)
     held_back: bool = False  # rows should reopen, but errors elsewhere kept check from writing
+    scope_note: str = ""  # whether git verified the mode and the scope of every file
 
     @property
     def errors(self):
@@ -172,10 +173,14 @@ def _reopen(diary: layout.Diary, by_id: dict, report: Report, write: bool) -> No
             fmt.write_text(queue.path, _canonical_queue(queue.rows))
 
 
-def run(diary_path: str, write: bool = True) -> Report:
+def run(diary_path: str, write: bool = True, use_git: bool = True) -> Report:
+    """`use_git=False` is for a scratch tree, which the surrounding repository's ignore rules say nothing about."""
     diary = layout.load(diary_path)
     report = Report(diary)
+    report.scope_note = scope.check_git(diary) if use_git else "scope not verified: git was not consulted"
+    scope.check_placement(diary)
     by_id = _check_ids(diary)
+    scope.check_relations(diary, by_id)
     _check_supersedes(diary, by_id)
     _check_queues(diary, by_id)
     # Rows that should reopen are always reported. They are written only when the diary has no errors,

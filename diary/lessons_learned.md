@@ -8,6 +8,22 @@ heading like a decision, never deleted.
 
 ---
 
+## ignored-directories-cannot-carry-state (November 30, 2026)
+
+**Rule**: Never derive a setting from the presence of a gitignored file or directory. A fresh clone doesn't have it, so the clone reads as the opposite setting. Derive it from something that is committed, such as the ignore rule itself.
+
+**Why**: the 3.0 design derived the tracking mode from which of `records/` and `local/` exist. In Hybrid, `local/` is ignored, so a teammate's clone holds only `records/` and reads as Shared. The next session would then have written private state into a tracked file. Every test passed, because each built both directories by hand; only cloning a real repository showed it.
+
+---
+
+## failures-must-not-read-as-the-permissive-answer (November 30, 2026)
+
+**Rule**: When a command's exit code answers a safety question, name every code that counts as an answer and raise on the rest. Test it with a real failure, not only a mocked one.
+
+**Why**: `git check-ignore` exits 0 for ignored, 1 for not ignored and 128 when it failed. `memtoad migrate` treated everything except 0 as "not ignored, so tracked", so a git failure would have put a Hybrid diary's private text into tracked records. After the fix, tests that mocked the failure still passed with the exit-code check removed; only tests with a corrupt index and a refused path caught that.
+
+---
+
 ## git-reports-resolved-paths (November 29, 2026)
 
 **Rule**: Before comparing or relativising a path against one git printed (`rev-parse --show-toplevel`), pass both through `realpath`. git resolves symlinks, and `abspath` doesn't.

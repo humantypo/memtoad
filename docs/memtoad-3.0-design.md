@@ -340,7 +340,8 @@ These are rendered from the records, deterministically (sorted, no clocks):
   `<!-- memtoad:status:start/end -->` sentinels. It holds purpose, objectives and a one-paragraph current state. **In
   Hybrid it holds purpose and objectives only,** because current state is local.
 
-**Tracked outputs read only tracked records** (§4.11).
+**Tracked outputs read only tracked records** (§4.11). In Private the status block would hold local text, so the
+renderer refuses to write it into a `CLAUDE.md` or `AGENTS.md` that git doesn't ignore.
 
 Each view starts with "Generated from `diary/records/`; edit the records." Every render writes the hash of each
 output into a manifest, `.render-manifest.json`. **There is one manifest per root:** a tracked one for tracked
@@ -593,9 +594,29 @@ built to the requirements §5.2 records for local scope.
 
 - **Two roots with the same schema:** `diary/records/` (tracked) and `diary/local/` (gitignored by bootstrap and
   migration).
-- **The mode is derived, not stored.** It is Shared when only `records/` exists, Hybrid when both exist, and Private
-  when only `local/` exists. `check` verifies it with `git check-ignore`: `records/` must not be ignored, and `local/`
-  must be. That check is the leak invariant itself, so no mode flag can drift from what git actually does.
+- **The mode is derived from git's ignore rules, not stored.** The directories alone can't give it: a fresh clone of a
+  Hybrid project has no `local/`, because `local/` is never committed. It would look Shared, and the next `state.md`
+  would go into tracked `records/`. The rules answer even when neither directory exists:
+
+  | `records/` ignored | `local/` ignored | Mode |
+  |---|---|---|
+  | no | no | Shared; a `local/` directory is then an error |
+  | no | yes | Hybrid |
+  | yes | yes | Private |
+  | yes | no | an error |
+
+  Outside a git repository the directories decide, and `check` says scope wasn't verified. A Hybrid or Private rule
+  that a clone won't have (in `.git/info/exclude` or a global file) is a warning.
+- **The leak invariant is that git tracks nothing local.** The local set is `diary/local/` in Hybrid and the whole
+  diary directory in Private, where the views and the 2.0 originals are local too. An ignore rule alone doesn't ensure
+  it: one `git add -f` defeats the rule for that file. `check` therefore requires:
+  - no file of the local set in the index. One that is only in the last commit is a warning, so the commit that
+    removes it isn't blocked;
+  - every file of the local set ignored;
+  - no untracked file under `records/` ignored, because it would never be committed.
+- **A question git can't answer is an error,** never "tracked". This holds for `check` and `migrate`.
+- **A scratch tree is checked without git** (`check --no-git`), because the surrounding repository's rules say nothing
+  about it. The output always says whether scope was verified.
 - **Scope comes from the mode and the record's kind.** No record has its own scope flag, so no record's scope can be
   uncertain or silently local.
 
@@ -611,7 +632,10 @@ built to the requirements §5.2 records for local scope.
   manifest and `pack --at`.
 - **No relation from a tracked record or row to a local record.** In Hybrid this holds by construction: no local kind
   (state, misses, carried) can be a `subject`, `by`, `suspect` or `supersedes` target. `memtoad check` enforces it in
-  every mode. Relations from local to tracked are allowed.
+  every mode, by the root a record is in as well as by its kind. Relations from local to tracked are allowed.
+- **A file in the wrong root is an error,** by the table above. Carried text keeps the scope of its 2.0 file.
+- **A tracked row that quotes text found only in local records is an error even when settled.** So is a tracked
+  migration row whose `source` is Hybrid's ignored `session_context.md`.
 - **The evidence rule** (§4.2) means a tracked row never quotes local text.
 - **Tracked record text is shared knowledge, as in 2.0 Hybrid.** Decisions and lessons were already tracked there.
   Goals are new and tracked; they are owner-written, so the same rule covers them, and they widen the tracked surface
@@ -619,7 +643,9 @@ built to the requirements §5.2 records for local scope.
   session work state. **This is a writing rule, not a guarantee.** A fact that needed to stay private but had no home
   is logged as `needed-local`, the trigger for per-record scope in 3.0b.
 - **A test proves the separation:** with sentinel strings planted in every local file, no tracked render, the manifest
-  or `pack --at` contains any of them.
+  or `pack --at` contains any of them. Git is the oracle for commands that write into a live diary: the test
+  searches every file git holds or would add, wherever it is. Every command must be listed as writing tracked output
+  or as read-only, or the test fails.
 - **Real use:** the pilot (Install B) is Shared, so the exit-criteria reviews use complete pinned packs. Local scope is
   proven by the migration checks and this repo's shadow check (§5.1), not by weeks of use.
 

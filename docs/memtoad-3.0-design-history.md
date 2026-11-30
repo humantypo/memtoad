@@ -126,7 +126,7 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - what reopening keeps;
   - row ids unique across queues;
   - the evidence rule, strict only on open rows;
-  - the mode, derived from which roots exist and verified with `git check-ignore`;
+  - the mode, first derived from which roots exist (replaced in step 4, below);
   - canonical form as a formatting rule only;
   - unexpected files under a root are reported;
   - a reopen is held back while there are errors;
@@ -168,6 +168,15 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - exact region headers and well-formed pointers;
   - 68 undated lessons in the pilot install, hence `date: null`.
 
+  Build step 4 settled the mode and scope rules (design §4.11):
+  - the mode comes from git's ignore rules, because a fresh Hybrid clone has no `local/` and would have read as
+    Shared, putting private state into tracked records;
+  - the invariant is that git tracks nothing local, checked file by file. In Private that covers the whole diary
+    directory, and the renderer refuses a status block in a file git doesn't ignore;
+  - a git failure is an error. `migrate` as built in step 2 read any failure as "tracked", which step 4 fixed;
+  - relations and placement are enforced by root;
+  - scratch trees are checked without git.
+
   2.0's `make_slug` only produces `[a-z0-9-]`, so every 2.0 slug is a valid id. One edge case remains for step 2: a
   heading with no letters or digits would give an empty slug.
 - **Folding the leanings into the design was not reviewed either.** Revision 5's text is a rewrite of the leanings
@@ -196,6 +205,7 @@ A suggested order: each step is usable and testable on its own.
 11. **The shadow check** on Install B, Install A and this repo, then the level sitting (§4.8 steps 4 and 5).
 12. **The cut-over:** write a verified tree into the diary, decide where the 2.0 originals live, stop the 2.0 skills,
     and do the first render, all as one step. Before copying anything, add the `local/` ignore rule and verify it with
-    `git check-ignore`. Never move an ignored file to a path git doesn't ignore.
+    `git check-ignore`. Never move an ignored file to a path git doesn't ignore. This repo is Hybrid and has no
+    `diary/local/` rule yet, so until one is added it would read as Shared and `check` would stop on its `local/`.
 
 Tests come with each step. The pilot begins once the shadow check has been reviewed.

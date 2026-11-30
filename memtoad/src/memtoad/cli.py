@@ -24,7 +24,7 @@ def _rel(path: str) -> str:
 
 
 def cmd_check(args) -> int:
-    report = check.run(args.diary, write=not args.dry_run)
+    report = check.run(args.diary, write=not args.dry_run, use_git=not args.no_git)
     print(f"memtoad check: {_rel(args.diary)} (mode: {report.diary.mode}, "
           f"{len(report.diary.records)} records, {sum(len(q.rows) for q in report.diary.queues)} queue rows)")
     for problem in report.diary.problems:
@@ -37,6 +37,7 @@ def cmd_check(args) -> int:
         verb = "reopened"
     for path, row_id, why in report.reopened:
         print(f"{verb}: {row_id} in {_rel(path)}: {why}")
+    print(report.scope_note)
     errors, warnings = len(report.errors), len(report.warnings)
     print(f"{errors} error{'s' * (errors != 1)}, {warnings} warning{'s' * (warnings != 1)}")
     return 1 if errors else 0
@@ -70,7 +71,8 @@ def cmd_migrate(args) -> int:
     return 1 if result.errors else 0
 
 
-def main(argv=None) -> int:
+def build_parser():
+    """The parser, and the action holding its subcommands."""
     parser = argparse.ArgumentParser(prog="memtoad", description="Memtoad 3.0 records tool.")
     parser.add_argument("--version", action="version", version=f"memtoad {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -78,6 +80,8 @@ def main(argv=None) -> int:
     chk = sub.add_parser("check", help="validate records and queues; reopen dismissed rows whose texts changed")
     chk.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
     chk.add_argument("--dry-run", action="store_true", help="report rows that would reopen, but write nothing")
+    chk.add_argument("--no-git", action="store_true",
+                     help="don't verify scope with git; only for a scratch tree, such as migrate's --out")
     chk.set_defaults(func=cmd_check)
 
     mig = sub.add_parser("migrate", help="migrate a 2.0 diary into a 3.0 records tree in an empty scratch directory")
@@ -95,7 +99,15 @@ def main(argv=None) -> int:
         stub = sub.add_parser(name, help=f"not built yet ({step})")
         stub.set_defaults(func=lambda args, name=name, step=step: _not_built(name, step))
 
-    args = parser.parse_args(argv)
+    return parser, sub
+
+
+def commands() -> list:
+    return sorted(build_parser()[1].choices)
+
+
+def main(argv=None) -> int:
+    args = build_parser()[0].parse_args(argv)
     return args.func(args)
 
 

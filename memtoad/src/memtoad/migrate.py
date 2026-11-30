@@ -20,10 +20,9 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 from dataclasses import dataclass, field
 
-from memtoad import check, fmt, layout, model, v2
+from memtoad import check, fmt, gitscope, layout, model, v2
 
 DECISION_FILES = ("architectural_decisions", "lessons_learned")
 STATE_SECTIONS = ("Arc", "Current State", "Most Recent Sessions")
@@ -146,26 +145,11 @@ class LabelEvent:
 
 # ------------------------------------------------------------------------------------------------ inputs
 
-def _git(args, cwd):
-    try:
-        return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-    except OSError:
-        return None
-
-
-def git_toplevel(diary):
-    top = _git(["rev-parse", "--show-toplevel"], diary)
-    return top.stdout.strip() if top is not None and top.returncode == 0 else ""
-
-
 def git_scopes(diary, stems, toplevel):
-    """{stem: scope} as git sees it: a file git ignores is local."""
-    scopes = {}
-    for stem in stems:
-        path = os.path.join(os.path.abspath(diary), stem + ".md")
-        res = _git(["check-ignore", "-q", path], toplevel)
-        scopes[stem] = "local" if res is not None and res.returncode == 0 else "tracked"
-    return scopes
+    """{stem: scope} as git sees it: a file git ignores is local. Raises GitError rather than guess."""
+    paths = {s: gitscope.relative(os.path.join(diary, s + ".md"), toplevel) for s in stems}
+    hidden = gitscope.ignored(paths.values(), toplevel)
+    return {s: ("local" if rel in hidden else "tracked") for s, rel in paths.items()}
 
 
 def _scopes(result, diary, stems, tracking):
@@ -173,7 +157,7 @@ def _scopes(result, diary, stems, tracking):
     --tracking is used only outside one. Only the three 2.0 modes are supported."""
     if tracking and tracking not in TRACKINGS:
         raise MigrateError(f"--tracking must be one of {', '.join(TRACKINGS)}")
-    toplevel = git_toplevel(diary)
+    toplevel = gitscope.toplevel(diary)
     if toplevel:
         scopes = git_scopes(diary, stems, toplevel)
         if tracking and _mode_of(scopes) != tracking:
@@ -426,14 +410,6 @@ def _migrate_session_context(result, source, built, fallback_date):
 SEED_FIELDS = ("file", "line", "line_hash", "found_by", "subject", "by")
 
 
-def _head(toplevel):
-    if not toplevel:
-        return None
-    res = _git(["rev-parse", "--verify", "-q", "HEAD"], toplevel)
-    sha = res.stdout.strip() if res is not None and res.returncode == 0 else ""
-    return sha or None
-
-
 def _order(result, source):
     """Tracked files before ignored ones, then the files in their usual order (design §4.8, step 2)."""
     return (0 if source.scope == "tracked" else 1, result.sources.index(source))
@@ -565,6 +541,13 @@ def _check_out(diary, out):
 
 
 def run(diary, out, export_path=None, date=None, tracking=None, seeds_path=None) -> Result:
+    try:
+        return _run(diary, out, export_path, date, tracking, seeds_path)
+    except gitscope.GitError as exc:
+        raise MigrateError(str(exc)) from None
+
+
+def _run(diary, out, export_path, date, tracking, seeds_path) -> Result:
     if not date or not model.valid_date(date) or len(date) != 10:
         raise MigrateError("--date must be YYYY-MM-DD (the migration date, used where 2.0 has no date)")
     if not os.path.isdir(diary):
@@ -600,7 +583,7 @@ def run(diary, out, export_path=None, date=None, tracking=None, seeds_path=None)
             except fmt.FormatError as exc:
                 raise MigrateError(f"{path}: {exc}") from None
         # Where the file sits, never how its tracking was learned, so the same diary always gives the same value.
-        rel = (os.path.relpath(os.path.realpath(path), os.path.realpath(toplevel)).replace(os.sep, "/") if toplevel
+        rel = (gitscope.relative(path, toplevel) if toplevel
                else f"{os.path.basename(os.path.abspath(diary))}/{stem}.md")
         source = Source(stem, path, rel, scopes[stem], text.split("\n"))
         result.sources.append(source)
@@ -620,7 +603,7 @@ def run(diary, out, export_path=None, date=None, tracking=None, seeds_path=None)
             _migrate_session_context(result, source, built, date)
     seeds = _load_seeds(seeds_path) if seeds_path else []
     if not result.errors:
-        opened_at = _head(toplevel)
+        opened_at = gitscope.head(toplevel) if toplevel else None
         keys = {}
         _convert_labels(result, built, keys, opened_at)
         _seed_rows(result, built, seeds, keys, opened_at)
@@ -744,7 +727,7 @@ def verify(result, out, export_path):
     _verify_labels(result, tree, rows, truth)
     _verify_queue(result, tree, truth)
 
-    report = check.run(out, write=False)
+    report = check.run(out, write=False, use_git=False)  # a scratch tree: scope is checked above, against git
     for p in report.diary.problems:
         (result.error if p.level == "error" else result.warning)(f"memtoad check: {os.path.relpath(p.path, out)}: "
                                                                  f"{p.message}")
