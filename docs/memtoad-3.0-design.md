@@ -169,7 +169,7 @@ default (`null`, or `[]` for `supersedes`). A field that isn't allowed for the k
 | `objective` | `status` | `proposed_status`, `supersedes`, `retired`, `index` |
 | `non-goal` | — | `supersedes`, `retired`, `revisit`, `index` |
 | `state` | — | — |
-| `carried` | `source` | — |
+| `carried` | `source` | `retired` |
 
 **The file format.** The front matter is valid because a JSON string can't hold a raw newline:
 
@@ -343,21 +343,49 @@ These are rendered from the records, deterministically (sorted, no clocks):
 **Tracked outputs read only tracked records** (§4.11). In Private the status block would hold local text, so the
 renderer refuses to write it into a `CLAUDE.md` or `AGENTS.md` that git doesn't ignore.
 
-Each view starts with "Generated from `diary/records/`; edit the records." Every render writes the hash of each
-output into a manifest, `.render-manifest.json`. **There is one manifest per root:** a tracked one for tracked
-outputs, and a local one for local outputs. **A file the renderer didn't produce, with no entry in the manifest, is
-never overwritten.** The renderer stops and reports it instead, which is how the kept 2.0 originals stay safe until
-the cut-over decides where they live (§4.8). A view with a manifest entry is overwritten only if
-the file still matches the **manifest's last-render hash**, or its last committed version. So consecutive renders in one uncommitted session work: the
-renderer recognises its own output. Otherwise the renderer stops, shows the difference, and gives the owner **three
-choices**:
+Each view starts with "Generated from `diary/records/`; edit the records.", naming the root it reads.
 
-- **take the fresh render** (the edit is lost);
-- **keep the edit:** this is offered only when it can be traced to one record. Each rendered entry carries a hidden
-  marker naming its source record (`<!-- rec:<id> -->`), so an edit inside one entry's block maps to that record.
-  Claude drafts the record change, and the owner approves it. An edit outside any entry's block, or across several,
-  can't be traced, so only the other two choices are offered;
-- **abort**.
+**What a view shows** (settled in build step 5):
+
+- **Titles** come from `index`, else the body's first heading, without 2.0's date or label parenthetical; else the id. An
+  Index line shows `index` as it is, or the title and date. A principle is shown verbatim, with a heading added only
+  when its body has none.
+- **Order:** newest first, undated last (as in 2.0), then by id.
+- **Carried text** appears once, in the view of the 2.0 file it came from, until its record is retired.
+- **The session view** holds the purpose, objectives, non-goals, goals no longer in force, and the state record. A fresh
+  Hybrid clone has no `local/` yet, so no session view is written there.
+- **The status block's current state** is the first paragraph under `## Current State`.
+
+**The manifest.** Every render writes a manifest, `.render-manifest.json`, **one per root**: a tracked one that lists
+only tracked outputs, and a local one. For each output it holds the hash of the whole text, of each entry's block, and
+of the text outside the blocks. Each entry sits between `<!-- rec:<id> -->` and `<!-- /rec:<id> -->`, or on one line
+that ends with `<!-- rec:<id> -->`.
+
+**When a file may be written:**
+
+- A file that already equals the fresh render is accepted, and the manifest records it.
+- **A file the renderer didn't produce, with no manifest entry, is never overwritten,** not even with `--take`. The
+  renderer stops and reports it instead, which is how the kept 2.0 originals stay safe until the cut-over decides where
+  they live (§4.8). A symbolic link at a view's path is refused too.
+- A file whose hash is in the manifest, **or in the last commit's manifest,** is overwritten. Comparing with the last
+  committed *file* would silently discard a hand edit that someone committed. Line endings don't count as an edit.
+- Anything else is an edit. The renderer writes **nothing at all**, shows the difference, and gives the owner **three
+  choices**:
+  - **take the fresh render** with `memtoad render --take <path>` (the edit is lost);
+  - **keep the edit:** offered only when the edit traces to one record. That means exactly one block's hash differs and
+    the text outside the blocks is unchanged, so a record that changed meanwhile doesn't blur the trace. Claude drafts
+    the record change, and the owner approves it. The next render then finds every block either as last rendered or as
+    freshly rendered, so overwriting loses nothing. Text that holds markers of its own can't be traced;
+  - **abort**, which is not rerunning.
+
+**The status block** is written only between sentinels that are whole lines outside a fenced block. Everything outside
+them stays byte for byte, and a file without sentinels is left alone: bootstrap adds them. A symlinked `AGENTS.md` or
+`CLAUDE.md` is written through, once, and never out of the project. A record whose text holds a sentinel stops the
+render. In Private, git must ignore the file the text really lands in.
+
+**It refuses to render when `check` has errors,** and when git would commit any local file it is about to write: `check`
+sees only files that exist. A scratch tree (`--no-git`) never touches a status block, because the project files beside
+it aren't its own, and `--no-git` is refused in a directory git doesn't ignore, where it would guess the mode.
 
 The renderer never waits indefinitely and never blocks a commit without offering those choices. Full three-way
 protection is a 3.0b feature.

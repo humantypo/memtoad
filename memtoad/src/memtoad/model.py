@@ -34,7 +34,7 @@ ALLOWED = {
     "objective": ("status", "proposed_status", "supersedes", "retired", "index"),
     "non-goal": ("supersedes", "retired", "revisit", "index"),
     "state": (),
-    "carried": ("source",),
+    "carried": ("source", "retired"),
 }
 LEVELS = ("principle", "detail")
 STATUSES = ("planned", "in progress", "done", "dropped")

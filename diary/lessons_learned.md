@@ -8,6 +8,14 @@ heading like a decision, never deleted.
 
 ---
 
+## checking-existing-files-misses-new-ones (November 30, 2026)
+
+**Rule**: A safety check that walks the files on disk says nothing about a file the next step creates. Any code that writes a new file must ask the same question about the path it is about to write, before writing it.
+
+**Why**: `memtoad check` verifies with git that every file under `local/` is ignored, and the renderer ran `check` first. But the session view didn't exist yet. With an ignore rule that negated that one path, `check` passed and the renderer then wrote private state into a file git would commit. The sentinel test missed it because its ignore rule had no negation; a review found it.
+
+---
+
 ## ignored-directories-cannot-carry-state (November 30, 2026)
 
 **Rule**: Never derive a setting from the presence of a gitignored file or directory. A fresh clone doesn't have it, so the clone reads as the opposite setting. Derive it from something that is committed, such as the ignore rule itself.

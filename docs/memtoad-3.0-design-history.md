@@ -177,6 +177,17 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - relations and placement are enforced by root;
   - scratch trees are checked without git.
 
+  Build step 5 settled the renderer (design §4.1, §4.4):
+  - what a view shows: titles, order, carried routing, the session view's goals, the current-state paragraph;
+  - block hashes in the manifest, and closing markers, so an edit can be traced to one record;
+  - the last *committed manifest*, replacing "its last committed version", which would have discarded a committed hand
+    edit;
+  - all or nothing, with "keep" finished when every block is as last or as freshly rendered;
+  - no local file is written where git would commit it, even a new one;
+  - the status block's sentinel, symlink and Private rules;
+  - no render while `check` has errors, and no status block for a scratch tree;
+  - `retired` on carried records, which the design let the owner do but the schema didn't.
+
   2.0's `make_slug` only produces `[a-z0-9-]`, so every 2.0 slug is a valid id. One edge case remains for step 2: a
   heading with no letters or digits would give an empty slug.
 - **Folding the leanings into the design was not reviewed either.** Revision 5's text is a rewrite of the leanings
@@ -206,6 +217,8 @@ A suggested order: each step is usable and testable on its own.
 12. **The cut-over:** write a verified tree into the diary, decide where the 2.0 originals live, stop the 2.0 skills,
     and do the first render, all as one step. Before copying anything, add the `local/` ignore rule and verify it with
     `git check-ignore`. Never move an ignored file to a path git doesn't ignore. This repo is Hybrid and has no
-    `diary/local/` rule yet, so until one is added it would read as Shared and `check` would stop on its `local/`.
+    `diary/local/` rule yet, so until one is added it would read as Shared and `check` would stop on its `local/`. The
+    `CLAUDE.md` Project Memory links point at `diary/session_context.md`, but in Hybrid and Private that view is under
+    `diary/local/`.
 
 Tests come with each step. The pilot begins once the shadow check has been reviewed.

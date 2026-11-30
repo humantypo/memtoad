@@ -391,10 +391,32 @@ def reopened_queues(case):
     return case.diary
 
 
+def rendered_diary(case):
+    """render a Hybrid diary whose local files are full of sentinels, with a status block in a tracked CLAUDE.md."""
+    from memtoad import render
+    reopened_queues(case)
+    os.remove(os.path.join(case.root("local"), ".render-manifest.json"))
+    os.remove(os.path.join(case.root("local"), "session_context.md"))
+    case.add(state("## Current State\n\nSENTINEL-paragraph\n"), root="local")
+    case.write_queue([kit.row("q-0002", "rule-a", None, "SENTINEL-paragraph", found_by="owner")], root="local")
+    case.add(({"id": "why", "kind": "purpose", "date": DATE}, "Why.\n"))
+    fmt.write_text(os.path.join(case.top, "CLAUDE.md"),
+                   "<!-- memtoad:status:start -->\n<!-- memtoad:status:end -->\n")
+    result = render.run(case.diary)
+    case.assertEqual((result.errors, result.conflicts), ([], []))
+    case.assertIn("SENTINEL-paragraph", case.read(os.path.join(case.root("local"), "session_context.md")))
+    names = git(case.top, "ls-files", "-co", "--exclude-standard").split()
+    for name in ("CLAUDE.md", "diary/architectural_decisions.md", "diary/records/.render-manifest.json"):
+        case.assertIn(name, names)
+    case.assertNotIn("session_context", case.read(os.path.join(case.root("records"), ".render-manifest.json")))
+    return case.diary
+
+
 # Everything that writes tracked output: command -> (producer, live). Each producer takes a RepoCase and returns a tree
 # holding records/ and local/. A live producer writes into the diary, so git says what is tracked; migrate's output is
 # a scratch tree, where records/ is.
-TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "check": (reopened_queues, True)}
+TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "check": (reopened_queues, True),
+                     "render": (rendered_diary, True)}
 READ_ONLY = ()  # commands that write nothing at all
 
 
@@ -414,6 +436,9 @@ class Sentinels(RepoCase):
 
     def test_check(self):
         self.assert_separated("check")
+
+    def test_render(self):
+        self.assert_separated("render")
 
     def test_the_live_oracle_sees_a_leak_outside_records(self):
         reopened_queues(self)

@@ -6,11 +6,10 @@ import argparse
 import os
 import sys
 
-from memtoad import __version__, check, migrate
+from memtoad import __version__, check, migrate, render
 
 # Commands the design names that later build steps fill in (history doc §5).
 NOT_BUILT = {
-    "render": "build step 5",
     "pack": "build step 9",
 }
 
@@ -71,6 +70,33 @@ def cmd_migrate(args) -> int:
     return 1 if result.errors else 0
 
 
+def cmd_render(args) -> int:
+    result = render.run(args.diary, take=args.take, write=not args.dry_run, use_git=not args.no_git)
+    for message in result.errors:
+        print(f"error: {message}")
+    for c in result.conflicts:
+        print(f"conflict: {c.key}: {c.detail}")
+        if c.diff:
+            print(c.diff, end="" if c.diff.endswith("\n") else "\n")
+        print(f"choices for {c.key}:")
+        if "take" in c.choices:
+            print(f"  take the fresh render (the edit is lost): memtoad render --take {c.key}")
+        if "keep" in c.choices:
+            print(f"  keep the edit: change the record {c.record} so that it renders as the edit, then render again")
+        print("  abort: leave everything as it is")
+    for note in result.notes:
+        print(f"note: {note}")
+    for key in result.written:
+        print(f"{'would write' if args.dry_run else 'wrote'}: {key}")
+    print(result.scope_note)
+    if result.errors or result.conflicts:
+        print("nothing was written")
+        return 1 if result.errors else 3
+    if not result.written:
+        print("every view is up to date")
+    return 0
+
+
 def build_parser():
     """The parser, and the action holding its subcommands."""
     parser = argparse.ArgumentParser(prog="memtoad", description="Memtoad 3.0 records tool.")
@@ -94,6 +120,15 @@ def build_parser():
     mig.add_argument("--tracking", choices=migrate.TRACKINGS,
                      help="the 2.0 tracking mode, when the diary isn't in a git repository")
     mig.set_defaults(func=cmd_migrate)
+
+    ren = sub.add_parser("render", help="render the views and the status block from the records")
+    ren.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
+    ren.add_argument("--take", action="append", default=[], metavar="PATH",
+                     help="overwrite this edited view with the fresh render; its edit is lost (repeatable)")
+    ren.add_argument("--dry-run", action="store_true", help="report what would be written, but write nothing")
+    ren.add_argument("--no-git", action="store_true",
+                     help="only for a scratch tree: don't consult git, and write no status block")
+    ren.set_defaults(func=cmd_render)
 
     for name, step in NOT_BUILT.items():
         stub = sub.add_parser(name, help=f"not built yet ({step})")
