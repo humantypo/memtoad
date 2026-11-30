@@ -16,9 +16,19 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 
 DELIM = "---"
+
+
+# Characters that could change what a terminal shows: controls, and the bidirectional overrides.
+_UNSAFE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def printable(text) -> str:
+    """Text safe to print: record text is the project's, and may hold anything."""
+    return _UNSAFE.sub("\ufffd", str(text))
 
 
 class FormatError(ValueError):

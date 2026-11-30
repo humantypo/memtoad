@@ -176,7 +176,7 @@ def _superseded_by(records) -> dict:
     return found
 
 
-def _in_force(records) -> list:
+def in_force(records) -> list:
     gone = _superseded_by(records)
     return [r for r in records if not r.meta.get("retired") and r.id not in gone]
 
@@ -210,7 +210,7 @@ def _entries_view(records, stem, path, root_name):
     w.add(f"# {VIEW_TITLES[stem]}", "", f"Generated from `diary/{root_name}/`; edit the records.")
     mine = [r for r in records if r.kind == VIEW_KIND[stem]]
     gone = _superseded_by(records)
-    live = [r for r in _in_force(records) if r.kind == VIEW_KIND[stem]]
+    live = [r for r in in_force(records) if r.kind == VIEW_KIND[stem]]
     live_ids = {r.id for r in live}
     principles = [r for r in live if r.meta.get("level") == "principle"]
     details = [r for r in live if r.meta.get("level") != "principle"]
@@ -232,12 +232,12 @@ def _entries_view(records, stem, path, root_name):
     return w
 
 
-def _goal_text(record) -> str:
+def goal_text(record) -> str:
     return " ".join(_paragraph(record.body).split()) or title(record)
 
 
 def _goals(w, records, path, kinds, heading):
-    live = [r for r in _in_force(records) if r.kind in kinds]
+    live = [r for r in in_force(records) if r.kind in kinds]
     for r in newest_first([r for r in live if r.kind == "purpose"]):
         w.add("", heading("Purpose"), "")
         w.block(r.id, r.body)
@@ -246,14 +246,14 @@ def _goals(w, records, path, kinds, heading):
         w.add("", heading("Objectives"), "")
         for r in newest_first(objectives):
             proposed = r.meta.get("proposed_status")
-            w.item(r.id, f"- **{r.meta.get('status')}** — {_link(r, path, _goal_text(r))}"
+            w.item(r.id, f"- **{r.meta.get('status')}** — {_link(r, path, goal_text(r))}"
                    + (f" (proposed: {proposed['to']}, {proposed['date']})" if proposed else ""))
     others = [r for r in live if r.kind == "non-goal"]
     if others:
         w.add("", heading("Non-goals"), "")
         for r in newest_first(others):
             revisit = r.meta.get("revisit")
-            w.item(r.id, f"- {_link(r, path, _goal_text(r))}" + (f" (revisit {revisit})" if revisit else ""))
+            w.item(r.id, f"- {_link(r, path, goal_text(r))}" + (f" (revisit {revisit})" if revisit else ""))
 
 
 def _session_view(records, path, mode):
@@ -261,7 +261,7 @@ def _session_view(records, path, mode):
     source = {"shared": "`diary/records/`", "hybrid": "`diary/local/` and `diary/records/`"}.get(mode, "`diary/local/`")
     w.add("# Session Context", "", f"Generated from {source}; edit the records.")
     _goals(w, records, path, GOAL_KINDS, lambda t: f"# {t}")
-    live_ids = {r.id for r in _in_force(records)}
+    live_ids = {r.id for r in in_force(records)}
     dead = [r for r in records if r.kind in GOAL_KINDS and r.id not in live_ids]
     if dead:
         w.add("", "# Goals no longer in force", "")

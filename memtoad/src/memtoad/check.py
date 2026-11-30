@@ -117,7 +117,7 @@ def _check_queues(diary: layout.Diary, by_id: dict) -> None:
             _check_evidence(diary, queue, row, where)
 
         if all(isinstance(r, dict) and not model.validate_row(r) for r in queue.rows):
-            if queue.raw != _canonical_queue(queue.rows):
+            if queue.raw != canonical_queue(queue.rows):
                 diary.warning(queue.path, "not in canonical form (sorted keys, two-space indent, rows by number)")
 
 
@@ -138,7 +138,7 @@ def _check_evidence(diary: layout.Diary, queue: layout.Queue, row: dict, where: 
         diary.warning(where, message + " (settled row: history is kept as is)")
 
 
-def _canonical_queue(rows) -> str:
+def canonical_queue(rows) -> str:
     """Canonical is a formatting rule only: rows as written, sorted by number, sorted keys, two-space indent."""
     ordered = sorted(rows, key=lambda r: model.row_number(r.get("id")))
     return fmt.dumps(ordered) + "\n"
@@ -170,7 +170,7 @@ def _reopen(diary: layout.Diary, by_id: dict, report: Report, write: bool) -> No
             changed = True
             report.reopened.append((queue.path, row["id"], "; ".join(moved)))
         if changed and write:
-            fmt.write_text(queue.path, _canonical_queue(queue.rows))
+            fmt.write_text(queue.path, canonical_queue(queue.rows))
 
 
 def run(diary_path: str, write: bool = True, use_git: bool = True) -> Report:

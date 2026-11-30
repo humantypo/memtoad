@@ -141,7 +141,7 @@ memtoad/
 │   └── check-diary-staged.sh       # PreToolUse: denies `git commit` until diary/ is staged
 ├── skills/
 │   ├── bootstrap/SKILL.md          # sets up + populates diary for a project
-│   ├── startup/SKILL.md            # reads 3 diary files, synthesizes a briefing
+│   ├── startup/SKILL.md            # reads 3 diary files, synthesizes a briefing; with 3.0 records, the queue first
 │   ├── session-historian/SKILL.md  # writes diary entries at end of session
 │   ├── grill-me/SKILL.md           # interrogates a plan informed by project context
 │   ├── committer/SKILL.md          # updates + stages the diary before a commit
@@ -161,7 +161,8 @@ memtoad/
 │   └── list.md
 ├── memtoad/                        # 3.0 records tool, in development on release/3.0 (stdlib only, Python 3.9+)
 │   ├── pyproject.toml
-│   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`; pack to come
+│   ├── run.py                      # runs the tool from the plugin, nothing installed
+│   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`, `memtoad queue`; pack to come
 │   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries
 ├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
 │   ├── pyproject.toml
@@ -382,6 +383,8 @@ description: Set up Memtoad for a project and populate the diary. Creates diary/
 Spawns a subagent to read all three diary files and synthesize a briefing. Runs from cold — the main conversation has no context yet, so spawning is appropriate here. Entries labelled `superseded by` or `retired` are read as history, never as current rules.
 
 With enhanced memory on, it runs **inline** instead: `index` prints both Indexes, it reads `session_context.md` and any not-yet-digested `[FULL]` entries, and it drills into a digest or `get <pointer>` only when an Index line bears on the task. When the Indexes are over their size budget it says so in one line and suggests `/tidy`. If the memstore command fails it says so and stops.
+
+With 3.0 records (`diary/records/` or `diary/local/`, in development on `release/3.0`), it runs **inline** too: `memtoad check`, then `memtoad queue list`, which shows every open row of the override queue first with its actions, then status proposals and anything due for another look. Then it reads the rendered views and offers to work the open rows one at a time. The owner decides each one, and the tool does the bookkeeping. A 2.0 diary is loaded as described above.
 
 **File**: `skills/startup/SKILL.md`
 

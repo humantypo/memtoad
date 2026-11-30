@@ -8,6 +8,14 @@ heading like a decision, never deleted.
 
 ---
 
+## mutation-results-need-a-passing-baseline (November 30, 2026)
+
+**Rule**: Before trusting a mutation run, show that the unmutated code passes in the same harness, for instance with a mutant that changes nothing and must survive. "Every mutant was caught" is also what a broken harness reports.
+
+**Why**: the step 6 run reported 0 survivors of 43 while the unmutated package was failing 16 of its own tests, because a patch had doubled the backslashes in a regex. Every mutant "failed" for that reason. It was noticed only because the test run printed in the same command; a harness run on its own would have looked perfect.
+
+---
+
 ## checking-existing-files-misses-new-ones (November 30, 2026)
 
 **Rule**: A safety check that walks the files on disk says nothing about a file the next step creates. Any code that writes a new file must ask the same question about the path it is about to write, before writing it.

@@ -412,11 +412,44 @@ def rendered_diary(case):
     return case.diary
 
 
+def worked_queues(case):
+    """Apply and dismiss the local rows of a Hybrid diary whose local files are full of sentinels."""
+    from memtoad import queue
+    case.ignore(HYBRID)
+    for name in ("rule-a", "rule-b", "rule-c"):
+        case.add(kit.decision(name, f"{name} holds.\n"))
+    case.add(state("SENTINEL-state and more words seen in private\n"), root="local")
+    case.write_queue([kit.row("q-0001", "rule-c", None, "rule-c holds.", found_by="owner")])
+    case.write_queue([
+        kit.row("q-0002", "rule-a", "rule-b", "SENTINEL-state", found_by="owner", reason="SENTINEL-old reason"),
+        kit.row("q-0003", "rule-b", None, "SENTINEL-state", found_by="owner"),
+        kit.row("q-0004", "rule-c", "rule-b", "SENTINEL-state", found_by="owner")], root="local")
+    wrapped = "gone, since SENTINEL-state and more words seen in private notes"
+    for action, row_id, kw in ((queue.retire, "q-0003", {"date": DATE}), (queue.dismiss, "q-0001", {})):
+        with case.assertRaises(queue.QueueError):
+            action(case.diary, row_id, reason=wrapped, **kw)
+    queue.supersede(case.diary, "q-0002")
+    queue.dismiss(case.diary, "q-0004", reason="SENTINEL-reason")
+    queue.retire(case.diary, "q-0003", date=DATE, reason="an owner's reason")
+    queue.dismiss(case.diary, "q-0001", reason="still holds")
+    return case.diary
+
+
+def settled_objective(case):
+    from memtoad import queue
+    reopened_queues(case)
+    case.add(({"id": "ship", "kind": "objective", "date": DATE, "status": "planned",
+               "proposed_status": {"to": "done", "date": DATE}}, "Ship.\n"))
+    queue.confirm(case.diary, "ship")
+    return case.diary
+
+
 # Everything that writes tracked output: command -> (producer, live). Each producer takes a RepoCase and returns a tree
 # holding records/ and local/. A live producer writes into the diary, so git says what is tracked; migrate's output is
 # a scratch tree, where records/ is.
 TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "check": (reopened_queues, True),
-                     "render": (rendered_diary, True)}
+                     "render": (rendered_diary, True), "queue": (worked_queues, True),
+                     "objective": (settled_objective, True)}
 READ_ONLY = ()  # commands that write nothing at all
 
 
@@ -439,6 +472,12 @@ class Sentinels(RepoCase):
 
     def test_render(self):
         self.assert_separated("render")
+
+    def test_queue(self):
+        self.assert_separated("queue")
+
+    def test_objective(self):
+        self.assert_separated("objective")
 
     def test_the_live_oracle_sees_a_leak_outside_records(self):
         reopened_queues(self)

@@ -188,6 +188,14 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - no render while `check` has errors, and no status block for a scratch tree;
   - `retired` on carried records, which the design let the owner do but the schema didn't.
 
+  Build step 6 settled the queue's display and actions (design §4.2, §4.10, §4.12). **One is a change of principle:**
+  the code now writes rows and front matter, where §4.10 said skills write them. A settled row needs text hashes that a
+  prompt would invent. The rest:
+  - each action is a transaction that puts every byte back on an error;
+  - a reason found only in local records can't go into a tracked file;
+  - a broken diary still shows its rows;
+  - the tool runs from the plugin with nothing installed, which replaces the leanings' `pip install`.
+
   2.0's `make_slug` only produces `[a-z0-9-]`, so every 2.0 slug is a valid id. One edge case remains for step 2: a
   heading with no letters or digits would give an empty slug.
 - **Folding the leanings into the design was not reviewed either.** Revision 5's text is a rewrite of the leanings

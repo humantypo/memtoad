@@ -6,7 +6,7 @@ import argparse
 import os
 import sys
 
-from memtoad import __version__, check, migrate, render
+from memtoad import __version__, check, fmt, migrate, queue, render
 
 # Commands the design names that later build steps fill in (history doc §5).
 NOT_BUILT = {
@@ -27,7 +27,7 @@ def cmd_check(args) -> int:
     print(f"memtoad check: {_rel(args.diary)} (mode: {report.diary.mode}, "
           f"{len(report.diary.records)} records, {sum(len(q.rows) for q in report.diary.queues)} queue rows)")
     for problem in report.diary.problems:
-        print(f"{problem.level}: {_rel(problem.path)}: {problem.message}")
+        print(fmt.printable(f"{problem.level}: {_rel(problem.path)}: {problem.message}"))
     if args.dry_run:
         verb = "would reopen"
     elif report.held_back:
@@ -73,11 +73,11 @@ def cmd_migrate(args) -> int:
 def cmd_render(args) -> int:
     result = render.run(args.diary, take=args.take, write=not args.dry_run, use_git=not args.no_git)
     for message in result.errors:
-        print(f"error: {message}")
+        print(fmt.printable(f"error: {message}"))
     for c in result.conflicts:
-        print(f"conflict: {c.key}: {c.detail}")
+        print(fmt.printable(f"conflict: {c.key}: {c.detail}"))
         if c.diff:
-            print(c.diff, end="" if c.diff.endswith("\n") else "\n")
+            print(fmt.printable(c.diff), end="" if c.diff.endswith("\n") else "\n")
         print(f"choices for {c.key}:")
         if "take" in c.choices:
             print(f"  take the fresh render (the edit is lost): memtoad render --take {c.key}")
@@ -95,6 +95,54 @@ def cmd_render(args) -> int:
     if not result.written:
         print("every view is up to date")
     return 0
+
+
+def cmd_queue_list(args) -> int:
+    try:
+        text, errors = queue.build(args.diary, args.date)
+    except queue.QueueError as exc:
+        print(f"memtoad: {exc}", file=sys.stderr)
+        return 1
+    print(text, end="")
+    return 1 if errors else 0
+
+
+def cmd_action(args) -> int:
+    names = ("by", "date", "reason", "subject")
+    try:
+        args.action(args.diary, args.id, **{n: getattr(args, n) for n in names if hasattr(args, n)})
+    except queue.QueueError as exc:
+        print(fmt.printable(f"memtoad: {exc}"), file=sys.stderr)
+        return 1
+    print(f"{args.id}: done. Run memtoad render when you have finished, so the views follow.")
+    return 0
+
+
+def _add_queue_commands(sub) -> None:
+    def add(group, name, action, help_text, **options):
+        p = group.add_parser(name, help=help_text)
+        p.add_argument("id")
+        p.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
+        for option, required in options.items():
+            p.add_argument("--" + option, required=required)
+        p.set_defaults(func=cmd_action, action=action)
+
+    group = sub.add_parser("queue", help="show the override queue, or carry out the owner's decision on a row") \
+        .add_subparsers(dest="queue_command", required=True)
+    lst = group.add_parser("list", help="open rows with their actions, objectives and proposals; writes nothing")
+    lst.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
+    lst.add_argument("--date", help="today, YYYY-MM-DD: also show what is due for another look")
+    lst.set_defaults(func=cmd_queue_list)
+    add(group, "supersede", queue.supersede, "an existing record replaces the subject", by=False)
+    add(group, "restate", queue.restate, "a new, approved record states the complete current rule", by=True)
+    add(group, "retire", queue.retire, "the subject no longer applies", date=True, reason=True)
+    add(group, "name", queue.name, "give an unresolved capture its subject", subject=True)
+    add(group, "dismiss", queue.dismiss, "not an override", reason=True)
+
+    group = sub.add_parser("objective", help="confirm or reject an objective's proposed status") \
+        .add_subparsers(dest="objective_command", required=True)
+    add(group, "confirm", queue.confirm, "set the proposed status")
+    add(group, "reject", queue.reject, "clear the proposal")
 
 
 def build_parser():
@@ -129,6 +177,8 @@ def build_parser():
     ren.add_argument("--no-git", action="store_true",
                      help="only for a scratch tree: don't consult git, and write no status block")
     ren.set_defaults(func=cmd_render)
+
+    _add_queue_commands(sub)
 
     for name, step in NOT_BUILT.items():
         stub = sub.add_parser(name, help=f"not built yet ({step})")

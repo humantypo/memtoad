@@ -285,7 +285,11 @@ possible override:
     supersedes the subject.
 
   Restating is two steps by nature: it is writing. Startup offers "draft the restatement now" so it isn't left for
-  later.
+  later. A successor must be in force. When it isn't the record the row was found with, the row's `reason` keeps that
+  one. Every action works on open rows only, and refuses a key that another row has, in any state.
+- **A reason that would go into a tracked record or row is refused when it, or any five words of it in a row, is found
+  only in local records** (§4.11). That is a backstop: a paraphrase passes, as with any tracked text in Hybrid, so the
+  writing rule still applies.
 - **An unresolved capture row (`subject: null`) offers its own actions:**
   - **name the subject**: pick one of `suspects` or give an id. The row becomes ordinary and offers the three
     outcomes above;
@@ -600,17 +604,25 @@ and the pack. A prompt can't do that deterministically.
 
 - **A new `memtoad` Python package,** standard library only, Python 3.9 or later. macOS's `/usr/bin/python3` is 3.9,
   so a Mac needs nothing extra. Tests run on the floor version.
-- **The code reads, validates and renders; it does not author.** Skills and the owner write records and queue rows.
-  The package has four commands:
+- **The code reads, validates, renders and keeps the books; it does not author.** Skills and the owner write records
+  and decide about rows. **The tool then carries a decision out** (`memtoad queue`, `memtoad objective`), because a
+  settled row holds text hashes and its key is unique across queues, which a prompt can't get right. It never writes a
+  rule's text, and every reason comes from the caller. The commands:
   - `memtoad check`: the schema and required fields, one open row per key across queues, reasons on dismissals,
     `supersedes` targets that exist, the evidence rule, and the scope rules (§4.11). It also reopens dismissed rows
-    whose named records changed. That is the only write it makes.
+    whose named records changed. That is the only write `check` makes.
+  - `memtoad queue list`: read-only (§4.12). `queue supersede`, `restate`, `retire`, `name` and `dismiss` carry out one
+    decision on one open row, and `memtoad objective confirm` and `reject` settle a status proposal (§4.5). Each
+    requires a diary that passes `check`, writes the record before the queue, reruns `check`, and puts every byte back
+    if that finds an error. So a crash in between leaves the row open, and rerunning finishes it.
   - `memtoad render`: the views and the status block, with the manifest and the three choices (§4.4).
   - `memtoad pack` (§4.6).
   - `memtoad migrate` (§4.8).
 - **One format: strict JSON** for front matter, `queue.json` and `reviews.json`. It is parsed with the standard `json`
   module, duplicate keys are rejected, and it is written with sorted keys and fixed indentation. Tests cover round
   trips and malformed input.
+- **Nothing is installed.** The plugin ships the source, and a skill runs it as `python3 -I <plugin>/memtoad/run.py`.
+  `-I` keeps a project's own `json.py` or `memtoad/` from taking its place.
 - **memstore is unchanged** (2.0.1). It is needed one last time, to produce the migration export for a store-backed
   install, and stays available for the owner's own search.
 
@@ -678,8 +690,14 @@ built to the requirements §5.2 records for local scope.
   proven by the migration checks and this repo's shadow check (§5.1), not by weeks of use.
 
 ### 4.12 Skills and the commit hook
-- **startup:** open rows from every queue the mode has come first, each with its actions; then objectives with any
-  proposals; then the views.
+- **startup:** runs `memtoad check`, then `memtoad queue list`: open rows from every queue the mode has come first, each
+  with its actions; then objectives with any proposals, and anything whose `revisit` date is due; then the views, and
+  whether any of them isn't what the records say.
+  - **A diary with errors still shows every row it can read,** with the errors first, and rows `check` can't read are
+    shown as they are.
+  - A rule with an open row is treated as in doubt until the row is settled.
+  - The owner decides every row. Leaving it open is always offered, so a session is never held up.
+  - A 2.0 diary keeps the 2.0 startup; records are recognised by `diary/records/` or `diary/local/`.
 - **session-historian:**
   - the capture procedures, including rows the owner points out (§4.3);
   - objective proposals;
