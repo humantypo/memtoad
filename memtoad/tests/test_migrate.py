@@ -58,6 +58,7 @@ class NoStore(MigrateCase):
         recs = self.records()
         self.assertEqual(sorted(recs), sorted([
             "retries-use-backoff", "retries-are-fixed-interval", "cache-is-per-endpoint", "check-before-the-call",
+            "committer-style-heading",
             "old-install-script-lesson", "state", "architectural_decisions", "lessons_learned", "session_context"]))
         self.assertEqual(check.run(self.out, write=False).diary.problems, [])
 
@@ -65,12 +66,12 @@ class NoStore(MigrateCase):
         self.run_ok(NOSTORE)
         rec = self.records()["retries-use-backoff"]
         self.assertEqual(rec.meta, {"id": "retries-use-backoff", "kind": "decision", "date": "2026-11-18",
-                                    "level": "principle"})
+                                    "level": "principle", "supersedes": ["retries-are-fixed-interval"]})
         self.assertTrue(rec.body.startswith("## retries-use-backoff (November 18, 2026)\n"))
         self.assertIn("### Why", rec.body)  # a sub-section stays in its entry
         self.assertIn("## not-a-heading-inside-a-fence", rec.body)  # a fenced heading isn't an entry
         self.assertFalse(rec.body.endswith("\n"))
-        # The 2.0 label stays in the verbatim heading; converting it to front matter is build step 3.
+        # The 2.0 label stays in the verbatim heading, so the text hash doesn't move; front matter carries the relation.
         self.assertIn("superseded by retries-use-backoff", self.records()["retries-are-fixed-interval"].body)
         self.assertEqual(self.records()["retries-are-fixed-interval"].meta["date"], "2026-06")
 
@@ -129,7 +130,7 @@ class NoStore(MigrateCase):
         data = json.loads(report)
         self.assertTrue(data["ok"])
         self.assertEqual(data["files"]["memtoad/tests/fixtures/nostore/diary/session_context.md"]["counts"],
-                         {"a": 7, "b": 1, "c": 5})
+                         {"a": 7, "b": 1, "c": 6})
 
     def test_the_diary_is_never_written(self):
         diary = self.copy(NOSTORE)
@@ -146,7 +147,9 @@ class Store(MigrateCase):
         self.assertEqual(result.not_migrated, ["memstore/"])
         rec = self.records()["queue-is-tracked"]
         self.assertEqual(rec.meta["level"], "detail")
-        self.assertEqual(rec.meta["index"], "Queue is tracked (Nov 18, 2026), active")  # verbatim; step 3 drops it
+        self.assertEqual(rec.meta["index"], "Queue is tracked (Nov 18, 2026)")  # the ", active" status word dropped
+        self.assertEqual(result.status_words_dropped, 1)
+        self.assertEqual(self.records()["queue-is-tracked"].meta["supersedes"], ["queue-is-advice"])  # digest label
         self.assertTrue(rec.meta["digest"].startswith("**Queue is tracked (Nov 18, 2026).**"))
         with open(EXPORT, encoding="utf-8") as fh:
             docs = {r["id"]: r["document"] for r in map(json.loads, fh) if r["metadata"]["kind"] == "diary-entry"}
@@ -203,6 +206,161 @@ class Store(MigrateCase):
         result = self.run_ok(diary, export_path=EXPORT)
         self.assertTrue(any("0 Index lines but 1 digests" in w for w in result.warnings), result.warnings)
         self.assertIsNone(self.records()["status-words-go-stale"].meta.get("index"))
+
+
+class Labels(MigrateCase):
+    def queue(self, root="records"):
+        with open(os.path.join(self.out, root, "queue.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_labels_become_front_matter_with_applied_rows(self):
+        result = self.run_ok(NOSTORE)
+        recs = self.records()
+        self.assertEqual(recs["old-install-script-lesson"].meta["retired"],
+                         {"date": "2026-11", "reason": "the install scripts were removed"})
+        self.assertNotIn("retired", recs["committer-style-heading"].meta)  # not 2.0's label grammar: in force
+        self.assertNotIn("supersedes", recs["committer-style-heading"].meta)
+        rows = self.queue()
+        self.assertEqual([(r["id"], r["subject"], r["by"], r["outcome"], r["state"], r["found_by"]) for r in rows], [
+            ("q-0001", "retries-are-fixed-interval", "retries-use-backoff", "superseded", "applied", "migration"),
+            ("q-0002", "old-install-script-lesson", None, "retired", "applied", "migration")])
+        self.assertEqual(rows[0]["source"], {"file": "memtoad/tests/fixtures/nostore/diary/architectural_decisions.md",
+                                             "line": 27})
+        self.assertEqual(rows[0]["evidence"], "retries-are-fixed-interval (June 2026; superseded by retries-use-backoff)")
+        self.assertEqual(set(rows[0]["hashes"]), {"retries-are-fixed-interval", "retries-use-backoff"})
+        self.assertEqual(rows[0]["opened_at"], subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                                                              text=True, cwd=FIXTURES).stdout.strip() or None)
+        self.assertEqual(len(result.labels), 2)
+        self.assertEqual(check.run(self.out, write=False).diary.problems, [])
+
+    def test_sept_and_short_months(self):
+        diary = self.copy(NOSTORE)
+        self.edit(os.path.join(diary, "lessons_learned.md"), "retired Nov 2026:", "retired Sept 2026:")
+        self.run_ok(diary)
+        self.assertEqual(self.records()["old-install-script-lesson"].meta["retired"]["date"], "2026-09")
+        self.assertIsNone(self.queue()[0]["opened_at"])  # outside git: no HEAD
+
+    def test_malformed_label_stops(self):
+        diary = self.copy(NOSTORE)
+        self.edit(os.path.join(diary, "architectural_decisions.md"), "superseded by retries-use-backoff",
+                  "superseded by Retries_Use_Backoff")
+        result = migrate.run(diary, self.out, date=DATE, tracking="shared")
+        self.assertTrue(any("looks labelled but does not match" in e for e in result.errors), result.errors)
+        self.assertFalse(result.written)
+
+    def test_missing_successor_stops(self):
+        diary = self.copy(NOSTORE)
+        self.edit(os.path.join(diary, "architectural_decisions.md"), "superseded by retries-use-backoff",
+                  "superseded by no-such-entry")
+        result = migrate.run(diary, self.out, date=DATE, tracking="shared")
+        self.assertTrue(any("'no-such-entry', which isn't an entry" in e for e in result.errors), result.errors)
+
+    def test_verify_catches_a_label_lost_in_front_matter(self):
+        result = self.run_ok(NOSTORE)
+        path = os.path.join(self.out, "records", "decisions", "retries-use-backoff.md")
+        meta, body = self.parse(path)
+        del meta["supersedes"]
+        fmt.write_text(path, fmt.emit_record(meta, body))
+        result.errors = []
+        migrate.verify(result, self.out, None)
+        self.assertTrue(any("retries-are-fixed-interval was out of force in 2.0" in e for e in result.errors),
+                        result.errors)
+
+
+FLAG = "- Possible supersession, not applied: cache-is-per-endpoint narrows retries-are-fixed-interval."
+
+
+class Seeds(MigrateCase):
+    def seed_file(self, diary_rel, line_text, line_no, path_text=None, **fields):
+        seed = {"file": diary_rel, "line": line_no, "line_hash": fmt.text_hash(path_text or line_text),
+                "found_by": "compaction", "subject": "retries-are-fixed-interval", "by": "cache-is-per-endpoint"}
+        seed.update(fields)
+        path = os.path.join(self.tmp, "seeds.json")
+        fmt.write_text(path, fmt.dumps([seed]) + "\n")
+        return path
+
+    def line_of(self, path, text):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().split("\n").index(text) + 1
+
+    def test_a_flag_becomes_an_open_row_not_carried_text(self):
+        diary = self.copy(NOSTORE)
+        n = self.line_of(os.path.join(diary, "session_context.md"), FLAG)
+        result = self.run_ok(diary, seeds_path=self.seed_file("diary/session_context.md", FLAG, n))
+        with open(os.path.join(self.out, "records", "queue.json"), encoding="utf-8") as fh:
+            rows = json.load(fh)
+        row = rows[-1]
+        self.assertEqual((row["state"], row["found_by"], row["evidence"], row["source"], row["hashes"]),
+                         ("open", "compaction", FLAG, {"file": "diary/session_context.md", "line": n}, {}))
+        self.assertNotIn("Possible supersession", self.records()["session_context"].body)  # (b), not carried
+        source = next(s for s in result.sources if s.stem == "session_context")
+        self.assertEqual((source.claims[n - 1].category, source.claims[n - 1].target), ("b", row["id"]))
+        self.assertEqual(check.run(self.out, write=False).diary.problems, [])
+
+    def test_a_seed_on_an_entry_line_keeps_the_line_verbatim(self):
+        diary = self.copy(NOSTORE)
+        text = "An odd trailing line that belongs to the entry."
+        n = self.line_of(os.path.join(diary, "architectural_decisions.md"), text)
+        self.run_ok(diary, seeds_path=self.seed_file("diary/architectural_decisions.md", text, n,
+                                                     found_by="migration"))
+        self.assertIn(text, self.records()["cache-is-per-endpoint"].body)
+
+    def test_verify_checks_rows_both_ways(self):
+        diary = self.copy(NOSTORE)
+        text = "An odd trailing line that belongs to the entry."  # an (a) line: no line claim points at its row
+        n = self.line_of(os.path.join(diary, "architectural_decisions.md"), text)
+        result = self.run_ok(diary, seeds_path=self.seed_file("diary/architectural_decisions.md", text, n,
+                                                              found_by="migration"))
+        queue = os.path.join(self.out, "records", "queue.json")
+        with open(queue, encoding="utf-8") as fh:
+            rows = json.load(fh)
+        for tamper, message in (
+                (lambda r: r[-1].update(evidence="An odd line, reworded."), "doesn't match its seed"),
+                (lambda r: r[0].update(evidence="not in the heading"), "doesn't match its label"),
+                (lambda r: r.append(dict(r[-1], id="q-0099")), "no label or seed of this migration"),
+                (lambda r: r.pop(), "meant to be written but isn't")):
+            with self.subTest(message):
+                changed = json.loads(json.dumps(rows))
+                tamper(changed)
+                fmt.write_text(queue, fmt.dumps(changed) + "\n")
+                result.errors = []
+                migrate.verify(result, self.out, None)
+                self.assertTrue(any(message in e for e in result.errors), result.errors)
+
+    def test_seeding_an_out_of_force_subject_warns(self):
+        diary = self.copy(NOSTORE)
+        n = self.line_of(os.path.join(diary, "session_context.md"), FLAG)
+        result = self.run_ok(diary, seeds_path=self.seed_file("diary/session_context.md", FLAG, n))
+        self.assertTrue(any("already out of force by a 2.0 label" in w for w in result.warnings), result.warnings)
+
+    def test_a_stale_seed_is_refused(self):
+        diary = self.copy(NOSTORE)
+        n = self.line_of(os.path.join(diary, "session_context.md"), FLAG)
+        result = migrate.run(diary, self.out, date=DATE, tracking="shared",
+                             seeds_path=self.seed_file("diary/session_context.md", FLAG, n, path_text="old text"))
+        self.assertTrue(any("hash doesn't match" in e for e in result.errors), result.errors)
+
+    def test_a_seed_must_name_rules(self):
+        diary = self.copy(NOSTORE)
+        n = self.line_of(os.path.join(diary, "session_context.md"), FLAG)
+        for fields, message in (({"subject": "state"}, "must name decisions or lessons"),
+                                ({"subject": None}, "must name decisions or lessons"),
+                                ({"by": "retries-are-fixed-interval"}, "same record"),
+                                ({"found_by": "owner"}, "found_by must be")):
+            with self.subTest(fields):
+                out = os.path.join(self.tmp, "o-" + str(abs(hash(str(fields)))))
+                result = migrate.run(diary, out, date=DATE, tracking="shared",
+                                     seeds_path=self.seed_file("diary/session_context.md", FLAG, n, **fields))
+                self.assertTrue(any(message in e for e in result.errors), result.errors)
+
+    def test_a_seed_that_repeats_a_label_is_covered(self):
+        diary = self.copy(NOSTORE)
+        text = "Retries waited a fixed two seconds."
+        n = self.line_of(os.path.join(diary, "architectural_decisions.md"), text)
+        result = self.run_ok(diary, seeds_path=self.seed_file("diary/architectural_decisions.md", text, n,
+                                                              found_by="migration", by="retries-use-backoff"))
+        self.assertEqual(result.seeds, [("diary/architectural_decisions.md", n, "q-0001", "covered")])
+        self.assertEqual(len(result.rows), 2)  # no second row for the same override
 
 
 class Refusals(MigrateCase):
@@ -280,6 +438,8 @@ class Verification(MigrateCase):
 
 @unittest.skipUnless(HAVE_GIT, "git is not installed")
 class TrackingFromGit(MigrateCase):
+    line_of = Seeds.line_of
+
     def repo(self, gitignore):
         top = os.path.join(self.tmp, "repo")
         os.makedirs(top)
@@ -325,6 +485,42 @@ class TrackingFromGit(MigrateCase):
         self.run_ok(diary, tracking="shared")
         self.assertEqual(self.records()["session_context"].meta["source"], first)
         self.assertEqual(first, "diary/session_context.md")
+
+    def test_hybrid_flag_collision_keeps_one_tracked_row(self):
+        diary = self.repo("diary/session_context.md\n")
+        prose = "An odd trailing line that belongs to the entry."
+        flag_line = self.line_of(os.path.join(diary, "session_context.md"), FLAG)
+        prose_line = self.line_of(os.path.join(diary, "architectural_decisions.md"), prose)
+        seeds = [  # the local flag listed first: tracked files are still processed first
+            {"file": "diary/session_context.md", "line": flag_line, "line_hash": fmt.text_hash(FLAG),
+             "found_by": "compaction", "subject": "retries-are-fixed-interval", "by": "cache-is-per-endpoint"},
+            {"file": "diary/architectural_decisions.md", "line": prose_line, "line_hash": fmt.text_hash(prose),
+             "found_by": "migration", "subject": "retries-are-fixed-interval", "by": "cache-is-per-endpoint"}]
+        path = os.path.join(self.tmp, "seeds.json")
+        fmt.write_text(path, fmt.dumps(seeds) + "\n")
+        result = self.run_ok(diary, tracking=None, seeds_path=path)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "local", "queue.json")))  # no local row at all
+        with open(os.path.join(self.out, "records", "queue.json"), encoding="utf-8") as fh:
+            tracked = json.load(fh)
+        open_rows = [r for r in tracked if r["state"] == "open"]
+        self.assertEqual(len(open_rows), 1)
+        self.assertEqual(open_rows[0]["evidence"], prose)  # tracked evidence only
+        self.assertIn(("diary/session_context.md", flag_line, open_rows[0]["id"], "covered"), result.seeds)
+        self.assertNotIn("Possible supersession", self.records()["session_context"].body)  # mapped, not copied
+
+    def test_hybrid_flag_goes_to_the_local_queue(self):
+        diary = self.repo("diary/session_context.md\n")
+        n = self.line_of(os.path.join(diary, "session_context.md"), FLAG)
+        path = os.path.join(self.tmp, "seeds.json")
+        fmt.write_text(path, fmt.dumps([{"file": "diary/session_context.md", "line": n,
+                                         "line_hash": fmt.text_hash(FLAG), "found_by": "compaction",
+                                         "subject": "retries-are-fixed-interval",
+                                         "by": "cache-is-per-endpoint"}]) + "\n")
+        self.run_ok(diary, tracking=None, seeds_path=path)
+        with open(os.path.join(self.out, "local", "queue.json"), encoding="utf-8") as fh:
+            local = json.load(fh)
+        self.assertEqual([r["evidence"] for r in local], [FLAG])
+        self.assertEqual(check.run(self.out, write=False).diary.problems, [])
 
     def test_unsupported_combination(self):
         with self.assertRaisesRegex(migrate.MigrateError, "unsupported tracking"):

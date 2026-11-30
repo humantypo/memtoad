@@ -48,6 +48,33 @@ class Parity(unittest.TestCase):
                     self.assertEqual(v2.lead_date(v2.lead(b)), original._lead_date(original._lead(b)))
                     self.assertEqual(v2.digest_slug(b), original._digest_slug(b))
 
+    def test_labels(self):
+        for heading in ("x (June 2026; superseded by y)", "x (June 2026; retired Sept 2026: gone)",
+                        "**X (Nov 2, 2026; retired Nov 2026: the code was removed).**", "x (June 2026)",
+                        "x (August 2026, supersedes y)", "x (June 2026; superseded by Bad_Slug)",
+                        "x (June 2026; retired 2026: no month)", "x (June 2026; retired Nov 2026: " + "r" * 130 + ")"):
+            with self.subTest(heading):
+                try:
+                    ours = v2.label_of(heading)
+                except v2.LabelError:
+                    ours = "LabelError"
+                try:
+                    theirs = original.label_of(heading)
+                except original.LabelError:
+                    theirs = "LabelError"
+                self.assertEqual(ours, theirs)
+
+    def test_labelled_slugs_match_labels(self):
+        folders = {os.path.dirname(p) for p in sample_files()}
+        for folder in sorted(folders):
+            texts = {}
+            for stem in v2.FILES:
+                with open(os.path.join(folder, stem + ".md"), encoding="utf-8") as fh:
+                    texts[stem] = fh.read()
+            with self.subTest(folder=os.path.relpath(folder, REPO)):
+                self.assertEqual(set(v2.labelled_slugs(texts).items()),
+                                 {(k.split("#", 1)[1], v) for k, v in original.labels(folder).items()})
+
     def test_make_slug(self):
         for heading in ("retries-use-backoff (June 2026)", "Retries Use Backoff: why (June 2026)",
                         "**Bold** title with `code` (Nov 2026)", "!!! (June 2026)", "x" * 80,

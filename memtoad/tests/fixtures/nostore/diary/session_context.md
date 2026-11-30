@@ -19,6 +19,7 @@ Work happened, for the tests.
 ## Open Items
 
 - Ship 1.1.
+- Possible supersession, not applied: cache-is-per-endpoint narrows retries-are-fixed-interval.
 
 ## Key Diary Files
 

@@ -294,9 +294,9 @@ possible override:
   Naming comes first, so dismissal isn't the only easy path.
 - **Where it is shown:** open rows from every queue the mode has are listed first at startup, before the views, each
   with its available actions. **Startup is the one place rows are worked.** They also appear in review packs (§4.6).
-- **Compaction flags become rows in the queue of their source file's scope** (§4.8), Hybrid included. The one
-  exception is a Hybrid flag whose key already has an open tracked row: it gets no row, and the migration report maps
-  it to the existing one.
+- **Compaction flags and prose overrides the owner verifies become rows in the queue of their source file's scope**
+  (§4.8, the seeds file), Hybrid included. A seed whose key already has a row, in any state and in any queue, gets no
+  row; the migration report maps it to the existing one.
 
 ### 4.3 Capture
 For every new entry, session-historian asks: "does this replace, retire or narrow an existing entry?"
@@ -344,8 +344,10 @@ These are rendered from the records, deterministically (sorted, no clocks):
 
 Each view starts with "Generated from `diary/records/`; edit the records." Every render writes the hash of each
 output into a manifest, `.render-manifest.json`. **There is one manifest per root:** a tracked one for tracked
-outputs, and a local one for local outputs. A view is overwritten only if the file still matches the **manifest's
-last-render hash**, or its last committed version. So consecutive renders in one uncommitted session work: the
+outputs, and a local one for local outputs. **A file the renderer didn't produce, with no entry in the manifest, is
+never overwritten.** The renderer stops and reports it instead, which is how the kept 2.0 originals stay safe until
+the cut-over decides where they live (§4.8). A view with a manifest entry is overwritten only if
+the file still matches the **manifest's last-render hash**, or its last committed version. So consecutive renders in one uncommitted session work: the
 renderer recognises its own output. Otherwise the renderer stops, shows the difference, and gives the owner **three
 choices**:
 
@@ -411,8 +413,10 @@ attach it as context.
 - **Detection and import** of conflicting auto-memory entries are 3.0b, triggered by the miss log (§5).
 
 ### 4.8 Migration
-`memtoad migrate` **writes nothing into place by default.** It builds the migrated tree and a report in a scratch
-directory. `--apply` writes it, and only when every check below passes.
+`memtoad migrate` **writes nothing into place.** It builds the migrated tree and a report in a scratch directory, and
+checks it. Writing a verified tree into the diary is the **cut-over** (build step 12). It is one step because it must
+also decide where the originals live, stop the 2.0 skills, and do the first render together: until then, the 2.0
+skills would keep writing into files the records no longer read.
 
 1. **Export first, losslessly.** The full text of every entry goes into records, including compacted entries whose
    full text exists only in the old store.
@@ -429,18 +433,19 @@ directory. `--apply` writes it, and only when every check below passes.
      also writes an `applied` queue row** (`found_by: migration`, with its outcome), so these known overrides are rows
      too. The check verifies that the set of entries out of force is the same before and after, so no labelled entry
      comes back into force.
-   - **Compaction flags** written into session_context become `open` rows (`found_by: compaction`), in the queue of
-     the source file's scope. The flag line is the row's evidence, with `source` provenance (§4.2). That means the
-     tracked queue in Shared and the local queue in Hybrid.
-     - **Collision (Hybrid only):** a flag whose key already has an open row in the tracked queue gets no second row.
-       The report maps it to that row. Its text isn't copied anywhere, so no local text enters the tracked row; it
-       stays in the retained 2.0 originals.
+   - **Compaction flags** written into session_context become `open` rows (`found_by: compaction`), once the owner
+     has verified each one in the seeds file ("How the 2.0 files are read", below). Each goes in the queue of the
+     source file's scope: the tracked queue in Shared, the local queue in Hybrid. The flag line is the row's evidence,
+     with `source` provenance (§4.2).
+     - **Collision:** a seed whose key already has a row, in any state and any queue, gets no second row. The report
+       maps it to that row. Its text isn't copied anywhere, so in Hybrid no local text enters a tracked row; it stays
+       in the retained 2.0 originals.
    - **Order:** `migrate` processes tracked sources before ignored ones. So when an override is found in both, its row
      is always the tracked one, and `pack --at` shows it.
    - **Status words** added to Index lines (", active") are dropped.
-   - **Every prose partial override** in the diary ("partly lifted since", "half superseded") becomes a **queue row**
-     (`found_by: migration`, `by: null`) with the quoted evidence. Together with the compaction flags, that **seeds
-     the queue** with the overrides already known, as the owner verifies them.
+   - **Every prose partial override** in the diary ("partly lifted since", "half superseded") that the owner verifies
+     in the seeds file becomes a **queue row** (`found_by: migration`), with the line quoted as evidence and `by` set
+     or null. Together with the compaction flags, that **seeds the queue** with the overrides already known.
    - **Auto-memory is not migrated in 3.0a:** its entries aren't diary records. Its invented labels belong to the 3.0b
      audit (§5.2).
    - **Levels are assigned mechanically, as a starting default.** An entry that isn't compacted, which stock 2.0
@@ -489,8 +494,8 @@ an extra index source. Each fixture has a planted "odd" line that must come out 
 - **The command:** `memtoad migrate --diary DIR --out DIR --date YYYY-MM-DD [--export FILE] [--tracking MODE]`.
   - `--out` must be empty or new, and outside the diary.
   - `--date` is the migration date. It is used where 2.0 has no date, so output is deterministic.
-  - `--apply` arrives with build step 3, because until labels become front matter a migrated tree would show
-    labelled entries as in force.
+  - `--seeds FILE` gives the owner-verified overrides (below).
+  - There is no `--apply`. Writing into place is the cut-over.
 - **Tracking comes from git** (`git check-ignore` on each 2.0 file).
   - Inside a repository git decides: a `--tracking` that disagrees stops the migration, and verification reads git
     again rather than trusting the flag.
@@ -505,14 +510,37 @@ an extra index source. Each fixture has a planted "odd" line that must come out 
 - **Index lines map to digests by position,** as 2.0 wrote them, and each must start with its digest's lead. On any
   mismatch the Index lines are carried over unsorted, with a warning.
 - **Only 2.0's own region header lines are structure.** A customised header is carried.
+- **2.0 labels become front matter,** using 2.0's own label rule:
+  - the label is read from a compacted entry's digest lead and from a full entry's heading;
+  - `superseded by` adds the old id to the successor's `supersedes`, and `retired` sets `retired`;
+  - full month names, three-letter forms and "Sept" all become `YYYY-MM`.
+
+  Each conversion gets an applied row: the heading or lead is quoted as evidence, with `source`, and it carries the
+  hashes of both bodies. The body keeps its verbatim heading, so no text hash moves. Migration stops on a malformed
+  label, because it would otherwise read as in force, and on a `superseded by` that names no entry. Verification
+  re-reads the 2.0 labels and requires the same set of entries out of force before and after.
+- **Prose overrides and compaction flags come from a seeds file,** because 2.0 has no grammar for them. Finding them
+  is the reading work of the migration session; the tool has no phrase search, which would be the 3.0b override
+  linter.
+  - Each seed names `file`, `line`, `line_hash` (the hash printed for that line in `migration-report.json`),
+    `found_by` (`migration` or `compaction`), `subject` and `by`.
+  - The tool quotes the line itself as evidence, and refuses a seed whose hash no longer matches its line.
+  - `subject` and `by` must name decisions or lessons.
+  - A seeded line that would otherwise be carried becomes (b), mapped to its row. A line that is already verbatim in
+    a record stays there and also gets a row.
+  - Rows are placed in the queue of the file's scope, tracked files first.
+  - A seed whose key already has a row in any state gets no row and is mapped to the existing one in the report.
+- **Status words:** only 2.0's `, active` suffix is dropped from an Index line. The report counts each drop, and
+  verification rebuilds the line from the `index` field plus the dropped suffix.
 - **An entry with no slug stops the migration,** naming the line, and so does a slug used in both files.
 - **An undated entry keeps `date: null`** and is listed as a warning. Dates are never invented. 2.0 allowed undated
   entries and sorted them last; the pilot install has 68 undated lessons.
 - **The session context:** the sections Arc, Current State and Most Recent Sessions become the state record.
   Everything else is carried, including Open Items. The `Last updated` line gives the state's date, and `--date` is
   the fallback.
-- **The report** (`migration-report.md` and `.json`, at the top of `--out`) gives line numbers, categories and targets.
-  It never quotes line text, so it can't leak local content.
+- **The report** (`migration-report.md` and `.json`, at the top of `--out`) gives line numbers, categories, targets and
+  each line's hash, for writing seeds. It never quotes line text. A hash of a short line can still be confirmed by
+  guessing, though, so in Hybrid and Private mode the report counts as local content and isn't committed.
 - **Verification is independent of the line ledger.** It re-reads the 2.0 files, the export and the written tree,
   checks each line at its exact place in its record or field, checks each record's scope against its file's, and runs
   `memtoad check` on the result.

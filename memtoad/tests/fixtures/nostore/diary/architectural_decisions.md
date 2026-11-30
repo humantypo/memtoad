@@ -32,6 +32,12 @@ Retries waited a fixed two seconds.
 
 # 2026 divider
 
+## committer-style-heading (August 2026, supersedes some-older-rule)
+
+A heading that mentions superseding without 2.0's label grammar stays in force.
+
+---
+
 ## cache-is-per-endpoint (August 2026)
 
 Cache lifetime is set per endpoint.

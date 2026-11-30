@@ -46,8 +46,9 @@ class MigrateError(Exception):
 class Claim:
     category: str  # "a", "b" or "c"
     target: str    # a record id, or "structure"
-    detail: str    # what the line became: "body", "index", "digest", "date", or the kind of structure
+    detail: str    # what the line became: "body", "index", "digest", "date", "queue row", "covered", or structure
     offset: int = -1  # for (a) and (c): the line's position in the target record's body
+    dropped: str = ""  # for an Index line: the 2.0 status word dropped from it (", active")
 
 
 @dataclass
@@ -86,6 +87,11 @@ class Result:
     state_date_from: str = ""
     written: bool = False
     toplevel: str = ""  # the git repository the diary is in, when it is in one
+    rows: list = field(default_factory=list)  # queue rows, each with a "_scope" key that isn't written
+    labels: list = field(default_factory=list)  # (source rel, line, slug, label) converted into front matter
+    seeds: list = field(default_factory=list)  # (source rel, line, row id, "created" or "covered")
+    seed_rows: dict = field(default_factory=dict)  # row id -> (source rel, line, subject, by, found_by)
+    status_words_dropped: int = 0
 
     def error(self, message):
         self.errors.append(message)
@@ -127,6 +133,15 @@ def _unclaimed_to_carried(result, source, built):
             body_lines.append(source.lines[i])
     meta = {"id": source.stem, "kind": "carried", "date": built["date"], "source": source.rel}
     built["records"].append(Built(source.stem, meta, "\n".join(body_lines) + "\n", source.scope, "carried"))
+
+
+@dataclass
+class LabelEvent:
+    source: Source
+    index: int      # line index of the heading or digest
+    slug: str
+    label: str      # as 2.0's label_of() returns it
+    evidence: str   # the heading or digest lead, verbatim in the line
 
 
 # ------------------------------------------------------------------------------------------------ inputs
@@ -239,6 +254,13 @@ def _migrate_entries_file(result, source, kind, export, used, built):
             continue
         if not entry.date:
             result.warning(f"{where}: {entry.slug}: undated in 2.0, so its date is null (never invented)")
+        try:
+            label = v2.label_of(entry.heading)
+        except v2.LabelError as exc:
+            result.error(f"{where}: {exc}")
+            continue
+        if label:
+            built["labels"].append(LabelEvent(source, entry.start, entry.slug, label, entry.heading))
         n_text = len(entry.text.split("\n")) if entry.text else 0
         for k in range(n_text):
             if lines[entry.start + k].strip():
@@ -304,6 +326,21 @@ def _migrate_region(result, source, kind, region, export, used, built):
             continue
         used.add(pointer)
         document, emeta, _n = export[pointer]
+        try:
+            label = v2.label_of(v2.lead(line))
+        except v2.LabelError as exc:
+            result.error(f"{where}: {exc}")
+            continue
+        heading = v2.HEADING.match(document.split("\n", 1)[0])
+        try:
+            archived = v2.label_of(heading.group(2)) if heading else None
+        except v2.LabelError:
+            archived = "malformed"
+        if archived != label:
+            result.warning(f"{where}: {slug}: the archived heading's label differs from the digest's; the digest's "
+                           "is used, as in 2.0")
+        if label:
+            built["labels"].append(LabelEvent(source, i, slug, label, v2.lead(line)))
         date = emeta.get("date") if model.valid_date(emeta.get("date")) else ""
         if not date:
             y, mo, d = v2.lead_date(v2.lead(line))
@@ -332,8 +369,15 @@ def _migrate_region(result, source, kind, region, export, used, built):
             return
     for i, j in pairs:
         if j in records:
+            prefix = v2.lead(lines[j]).rstrip(".")
+            rest = lines[i][2 + len(prefix):]
+            dropped = rest if re.fullmatch(r",\s*active", rest) else ""  # 2.0's old positive status (§4.8)
+            index_text = lines[i][2:len(lines[i]) - len(dropped)]
             _claim(result, source, i, "b", records[j].id, "index")
-            records[j].meta["index"] = lines[i][2:]
+            source.claims[i].dropped = dropped
+            records[j].meta["index"] = index_text
+            if dropped:
+                result.status_words_dropped += 1
 
 
 # ------------------------------------------------------------------------------------------------ session context
@@ -377,6 +421,139 @@ def _migrate_session_context(result, source, built, fallback_date):
     built["records"].append(Built(model.STATE_ID, meta, body, source.scope, ""))
 
 
+# ------------------------------------------------------------------------------------------------ labels and seeds
+
+SEED_FIELDS = ("file", "line", "line_hash", "found_by", "subject", "by")
+
+
+def _head(toplevel):
+    if not toplevel:
+        return None
+    res = _git(["rev-parse", "--verify", "-q", "HEAD"], toplevel)
+    sha = res.stdout.strip() if res is not None and res.returncode == 0 else ""
+    return sha or None
+
+
+def _order(result, source):
+    """Tracked files before ignored ones, then the files in their usual order (design §4.8, step 2)."""
+    return (0 if source.scope == "tracked" else 1, result.sources.index(source))
+
+
+def _new_row(result, keys, scope, subject, by, found_by, evidence, source, line, opened_at, state, outcome, bodies):
+    row_id = f"q-{len(result.rows) + 1:04d}"
+    hashes = {n: fmt.text_hash(bodies[n]) for n in (subject, by) if n is not None} if state != "open" else {}
+    row = {"_scope": scope, "id": row_id, "subject": subject, "by": by, "suspects": [], "found_by": found_by,
+           "evidence": evidence, "source": {"file": source.rel, "line": line + 1}, "opened_at": opened_at,
+           "state": state, "outcome": outcome, "reason": None, "hashes": hashes}
+    result.rows.append(row)
+    keys[(subject, by)] = row_id
+    return row_id
+
+
+def _rule_records(built):
+    return {r.id: r for r in built["records"] if r.meta.get("kind") in ("decision", "lesson")}
+
+
+def _convert_labels(result, built, keys, opened_at):
+    """2.0 heading and digest labels become front matter, each with an applied queue row as history (§4.8)."""
+    rules = _rule_records(built)
+    bodies = {r.id: r.body for r in built["records"]}
+    for ev in sorted(built["labels"], key=lambda e: (_order(result, e.source), e.index)):
+        where = f"{ev.source.rel}:{ev.index + 1}"
+        old = rules.get(ev.slug)
+        parsed = v2.parse_label(ev.label)
+        if parsed[0] == "superseded":
+            successor = rules.get(parsed[1])
+            if successor is None:
+                result.error(f"{where}: {ev.slug} is labelled superseded by {parsed[1]!r}, which isn't an entry")
+                continue
+            if successor.id == ev.slug:
+                result.error(f"{where}: {ev.slug} is labelled superseded by itself")
+                continue
+            successor.meta["supersedes"] = sorted(set(successor.meta.get("supersedes", [])) | {ev.slug})
+            by, outcome = successor.id, "superseded"
+        else:
+            old.meta["retired"] = {"date": parsed[1], "reason": parsed[2]}
+            by, outcome = None, "retired"
+        if (ev.slug, by) in keys:
+            continue  # one row per override
+        row_id = _new_row(result, keys, ev.source.scope, ev.slug, by, "migration", ev.evidence, ev.source, ev.index,
+                          opened_at, "applied", outcome, bodies)
+        result.labels.append((ev.source.rel, ev.index + 1, ev.slug, ev.label, row_id))
+
+
+def _load_seeds(path):
+    if not os.path.isfile(path):
+        raise MigrateError(f"no seeds file at {path}")
+    with open(path, "rb") as fh:
+        try:
+            seeds = fmt.loads(fmt.decode(fh.read()))
+        except fmt.FormatError as exc:
+            raise MigrateError(f"{path}: {exc}") from None
+    if not isinstance(seeds, list) or not all(isinstance(x, dict) for x in seeds):
+        raise MigrateError(f"{path}: the seeds file is a JSON list of objects")
+    for n, seed in enumerate(seeds, 1):
+        unknown = set(seed) - set(SEED_FIELDS)
+        missing = {"file", "line", "line_hash", "found_by", "subject"} - set(seed)
+        if unknown or missing:
+            raise MigrateError(f"{path}: seed {n}: " + (f"unknown fields {sorted(unknown)} " if unknown else "")
+                               + (f"missing fields {sorted(missing)}" if missing else ""))
+    return seeds
+
+
+def _seed_rows(result, built, seeds, keys, opened_at):
+    """Owner-verified overrides (prose partial overrides, compaction flags) become open rows (§4.8). The tool quotes
+    the line itself, so a seed names a line and its hash, never the evidence."""
+    rules = _rule_records(built)
+    bodies = {r.id: r.body for r in built["records"]}
+    by_rel = {s.rel: s for s in result.sources}
+    placed = []
+    for n, seed in enumerate(seeds, 1):
+        label = f"seed {n} ({seed.get('file')}:{seed.get('line')})"
+        source = by_rel.get(seed["file"])
+        line = seed["line"]
+        if source is None:
+            result.error(f"{label}: not a 2.0 diary file of this migration; files are named "
+                         + ", ".join(sorted(by_rel)))
+            continue
+        if type(line) is not int or not 1 <= line <= len(source.lines) or not source.lines[line - 1].strip():
+            result.error(f"{label}: no such non-blank line")
+            continue
+        if fmt.text_hash(source.lines[line - 1]) != seed["line_hash"]:
+            result.error(f"{label}: the line's hash doesn't match; the file changed since the seed was written")
+            continue
+        if seed["found_by"] not in model.MIGRATION_FOUND_BY:
+            result.error(f"{label}: found_by must be migration or compaction")
+            continue
+        subject, by = seed["subject"], seed.get("by")
+        bad = [x for x in (subject, by) if x is not None and x not in rules]
+        if subject is None or bad:
+            result.error(f"{label}: subject and by must name decisions or lessons" + (f"; not {bad}" if bad else ""))
+            continue
+        if subject == by:
+            result.error(f"{label}: subject and by name the same record")
+            continue
+        placed.append((_order(result, source), line, n, source, subject, by, seed["found_by"]))
+    for _order_key, line, _n, source, subject, by, found_by in sorted(placed):
+        index = line - 1
+        existing = keys.get((subject, by))
+        if existing:
+            if index not in source.claims:
+                _claim(result, source, index, "b", existing, "covered")
+            result.seeds.append((source.rel, line, existing, "covered"))
+            continue
+        out_of_force = rules[subject].meta.get("retired") or any(
+            subject in (r.meta.get("supersedes") or []) for r in rules.values())
+        if out_of_force:
+            result.warning(f"{source.rel}:{line}: the seed's subject {subject} is already out of force by a 2.0 label")
+        row_id = _new_row(result, keys, source.scope, subject, by, found_by, source.lines[index], source, index,
+                          opened_at, "open", None, bodies)
+        result.seed_rows[row_id] = (source.rel, line, subject, by, found_by)
+        if index not in source.claims:
+            _claim(result, source, index, "b", row_id, "queue row")
+        result.seeds.append((source.rel, line, row_id, "created"))
+
+
 # ------------------------------------------------------------------------------------------------ main
 
 def _check_out(diary, out):
@@ -387,7 +564,7 @@ def _check_out(diary, out):
         raise MigrateError("--out must be an empty directory, or not exist yet")
 
 
-def run(diary, out, export_path=None, date=None, tracking=None) -> Result:
+def run(diary, out, export_path=None, date=None, tracking=None, seeds_path=None) -> Result:
     if not date or not model.valid_date(date) or len(date) != 10:
         raise MigrateError("--date must be YYYY-MM-DD (the migration date, used where 2.0 has no date)")
     if not os.path.isdir(diary):
@@ -434,13 +611,20 @@ def run(diary, out, export_path=None, date=None, tracking=None) -> Result:
                            "`memstore export FILE`, and pass that file with --export")
     export = _load_export(result, export_path) if export_path else {}
 
-    built = {"records": [], "date": date}
+    built = {"records": [], "date": date, "labels": []}
     used = set()
     for source in result.sources:
         if source.stem in DECISION_FILES:
             _migrate_entries_file(result, source, v2.KIND_OF[source.stem], export, used, built)
         else:
             _migrate_session_context(result, source, built, date)
+    seeds = _load_seeds(seeds_path) if seeds_path else []
+    if not result.errors:
+        opened_at = _head(toplevel)
+        keys = {}
+        _convert_labels(result, built, keys, opened_at)
+        _seed_rows(result, built, seeds, keys, opened_at)
+    for source in result.sources:
         _unclaimed_to_carried(result, source, built)
 
     for pointer in sorted(set(export) - used):
@@ -470,6 +654,13 @@ def _write(result, out):
         os.makedirs(directory, exist_ok=True)
         name = model.STATE_FILE if rec.kind_is_state else rec.id + ".md"
         fmt.write_text(os.path.join(directory, name), fmt.emit_record(rec.meta, rec.body))
+    for scope in ("tracked", "local"):
+        rows = [{k: v for k, v in r.items() if k != "_scope"} for r in result.rows if r["_scope"] == scope]
+        if rows:
+            root = os.path.join(out, "records" if scope == "tracked" else "local")
+            os.makedirs(root, exist_ok=True)
+            rows.sort(key=lambda r: model.row_number(r["id"]))
+            fmt.write_text(os.path.join(root, layout.QUEUE_FILE), fmt.dumps(rows) + "\n")
     result.written = True
 
 
@@ -480,6 +671,7 @@ def verify(result, out, export_path):
     """Check the written tree against the 2.0 files and the export, by position, independently of the ledger."""
     tree = layout.load(out)
     by_id = {r.id: r for r in tree.records}
+    rows = {r.get("id"): (r, q.root.scope) for q in tree.queues for r in q.rows if isinstance(r, dict)}
     # Each file's scope, read from git again rather than taken from the ledger, so the scope check is independent.
     truth = {}
     if result.toplevel:
@@ -505,6 +697,14 @@ def verify(result, out, export_path):
                     result.error(f"{where}: carried into a record that isn't a carried record")
                 if rec is not None and rec.root.scope != expected_scope:
                     result.error(f"{where}: {claim.target} is {rec.root.scope}, but its 2.0 file was {expected_scope}")
+            elif claim.detail in ("queue row", "covered"):
+                row, row_scope = rows.get(claim.target, (None, None))
+                if row is None:
+                    result.error(f"{where}: queue row {claim.target} wasn't written")
+                elif claim.detail == "queue row" and (
+                        row_scope != expected_scope or row.get("evidence") != line
+                        or row.get("source") != {"file": source.rel, "line": i + 1}):
+                    result.error(f"{where}: queue row {claim.target} doesn't quote this line from its file's scope")
             elif claim.target == "structure":
                 ok = (line.strip() == "---" or line in (v2.REGION_START, v2.REGION_END)
                       or line in EXACT_HEADERS or line == FILE_TITLES.get(source.stem))
@@ -514,7 +714,7 @@ def verify(result, out, export_path):
                 rec = by_id.get(claim.target)
                 if rec is None:
                     result.error(f"{where}: {claim.target} wasn't written")
-                elif claim.detail == "index" and rec.meta.get("index") != line[2:]:
+                elif claim.detail == "index" and (rec.meta.get("index") or "") + claim.dropped != line[2:]:
                     result.error(f"{where}: the Index line isn't the index of {claim.target}")
                 elif claim.detail == "digest" and (
                         f"- {rec.meta.get('digest')} → `mem:diary/{source.stem}#{rec.id}`" != line):
@@ -541,12 +741,90 @@ def verify(result, out, export_path):
                 elif rec.meta.get("digest") is not None and rec.body != row["document"]:
                     result.error(f"export line {n}: {slug}: the record's text differs from the export byte for byte")
 
+    _verify_labels(result, tree, rows, truth)
+    _verify_queue(result, tree, truth)
+
     report = check.run(out, write=False)
     for p in report.diary.problems:
         (result.error if p.level == "error" else result.warning)(f"memtoad check: {os.path.relpath(p.path, out)}: "
                                                                  f"{p.message}")
     if tree.mode != result.mode:
         result.error(f"the tree's mode is {tree.mode}, expected {result.mode}")
+
+
+def _verify_queue(result, tree, truth):
+    """Every written row is one migration meant to write, and every intended row was written, checked against the
+    2.0 lines re-read from disk and each file's scope re-read from git."""
+    expected = {}
+    for rel, line, slug, label, row_id in result.labels:
+        kind = v2.parse_label(label)
+        expected[row_id] = dict(rel=rel, line=line, subject=slug, by=kind[1] if kind[0] == "superseded" else None,
+                                found_by="migration", state="applied", outcome=kind[0], quote="contains")
+    for row_id, (rel, line, subject, by, found_by) in result.seed_rows.items():
+        expected[row_id] = dict(rel=rel, line=line, subject=subject, by=by, found_by=found_by, state="open",
+                                outcome=None, quote="equals")
+    sources = {s.rel: s for s in result.sources}
+    disk = {}
+    written = {}
+    for queue in tree.queues:
+        for row in queue.rows:
+            row_id = row.get("id") if isinstance(row, dict) else None
+            if row_id in written:
+                result.error(f"queue: {row_id} written twice")
+            written[row_id] = (row, queue.root.scope)
+    for row_id, (row, scope) in sorted(written.items(), key=lambda kv: str(kv[0])):
+        spec = expected.get(row_id)
+        if spec is None:
+            result.error(f"queue: {row_id} is no label or seed of this migration")
+            continue
+        source = sources[spec["rel"]]
+        if source.rel not in disk:
+            with open(source.path, "rb") as fh:
+                disk[source.rel] = fmt.decode(fh.read()).split("\n")
+        line_text = disk[source.rel][spec["line"] - 1]
+        evidence = row.get("evidence")
+        quoted = evidence == line_text if spec["quote"] == "equals" else (
+            isinstance(evidence, str) and evidence in line_text)
+        want_scope = truth.get(source.stem, source.scope)
+        if (scope != want_scope or not quoted or row.get("source") != {"file": spec["rel"], "line": spec["line"]}
+                or any(row.get(k) != spec[k] for k in ("subject", "by", "found_by", "state", "outcome"))):
+            result.error(f"queue: {row_id} doesn't match its {'label' if spec['quote'] == 'contains' else 'seed'} "
+                         f"at {spec['rel']}:{spec['line']}")
+    for row_id in sorted(set(expected) - set(written)):
+        result.error(f"queue: {row_id} was meant to be written but isn't")
+    for rel, line, row_id, how in result.seeds:
+        if how == "covered" and row_id not in written:
+            result.error(f"{rel}:{line}: the seed is mapped to {row_id}, which doesn't exist")
+
+
+def _verify_labels(result, tree, rows, truth):
+    """The set of entries out of force is the same before and after (§4.8), read from the 2.0 files with 2.0's rule."""
+    texts = {}
+    for source in result.sources:
+        if source.stem in v2.FILES:
+            with open(source.path, "rb") as fh:
+                texts[source.stem] = fmt.decode(fh.read())
+    try:
+        before = v2.labelled_slugs(texts)
+    except v2.LabelError as exc:
+        result.error(f"labels: {exc}")
+        return
+    after = {r.id for r in tree.records if r.meta.get("retired")}
+    after |= {t for r in tree.records for t in (r.meta.get("supersedes") or [])}
+    for slug in sorted(set(before) - after):
+        result.error(f"{slug} was out of force in 2.0 ({before[slug]}) but is in force after migration")
+    for slug in sorted(after - set(before)):
+        result.error(f"{slug} was in force in 2.0 but is out of force after migration")
+    stems = {s.rel: s.stem for s in result.sources}
+    for rel, line, slug, label, _row_id in result.labels:
+        kind = v2.parse_label(label)
+        by = kind[1] if kind[0] == "superseded" else None
+        matches = [(r, sc) for r, sc in rows.values()
+                   if r.get("subject") == slug and r.get("by") == by and r.get("state") == "applied"
+                   and r.get("outcome") == kind[0] and r.get("source") == {"file": rel, "line": line}]
+        scope = truth.get(stems[rel]) or next(s.scope for s in result.sources if s.rel == rel)
+        if len(matches) != 1 or matches[0][1] != scope:
+            result.error(f"{rel}:{line}: the label of {slug} has no single applied row in its file's queue")
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -560,7 +838,11 @@ def _write_report(result, out):
         for i in sorted(source.claims):
             c = source.claims[i]
             counts[c.category] += 1
-            lines.append({"line": i + 1, "category": c.category, "target": c.target, "detail": c.detail})
+            entry = {"line": i + 1, "category": c.category, "target": c.target, "detail": c.detail,
+                     "hash": fmt.text_hash(source.lines[i])}  # for writing seeds; never the text itself
+            if c.dropped:
+                entry["dropped"] = c.dropped
+            lines.append(entry)
         files[source.rel] = {"scope": source.scope, "counts": counts, "lines": lines}
     data = {
         "mode": result.mode,
@@ -573,6 +855,11 @@ def _write_report(result, out):
         "export": {"diary_entries_used": result.export_used, "not_migrated": result.export_skipped},
         "not_migrated": result.not_migrated,
         "state_date_from": result.state_date_from,
+        "labels": [{"file": f, "line": n, "id": slug, "label": label, "row": row} for f, n, slug, label, row in result.labels],
+        "seeds": [{"file": f, "line": n, "row": row, "result": how} for f, n, row, how in result.seeds],
+        "queue": [{"id": r["id"], "scope": r["_scope"], "found_by": r["found_by"], "state": r["state"]}
+                  for r in result.rows],
+        "status_words_dropped": result.status_words_dropped,
     }
     fmt.write_text(os.path.join(out, REPORT_JSON), fmt.dumps(data) + "\n")
     fmt.write_text(os.path.join(out, REPORT_MD), _report_md(result, files))
@@ -594,6 +881,18 @@ def _report_md(result, files):
         kinds[(r.meta["kind"], r.scope)] = kinds.get((r.meta["kind"], r.scope), 0) + 1
     out += ["", "## Records", "", "| Kind | Scope | Count |", "|---|---|---|"]
     out += [f"| {k} | {s} | {n} |" for (k, s), n in sorted(kinds.items())]
+    by_state = {}
+    for r in result.rows:
+        key = (r["_scope"], r["found_by"], r["state"])
+        by_state[key] = by_state.get(key, 0) + 1
+    out += ["", "## Override queue", "",
+            f"- **2.0 labels converted into front matter:** {len(result.labels)}, each with an applied row.",
+            f"- **Seeds:** {sum(1 for x in result.seeds if x[3] == 'created')} became open rows; "
+            f"{sum(1 for x in result.seeds if x[3] == 'covered')} were already covered by a row.",
+            f"- **Status words dropped from Index lines:** {result.status_words_dropped}.", ""]
+    if by_state:
+        out += ["| Queue | Found by | State | Rows |", "|---|---|---|---|"]
+        out += [f"| {sc} | {fb} | {st} | {n} |" for (sc, fb, st), n in sorted(by_state.items())]
     out += ["", "## Not migrated", "",
             "- **Auto-memory** and **hand-written `CLAUDE.md` text** are left unchanged (design §4.7).",
             "- **Other files in the diary directory:** " + (", ".join(f"`{n}`" for n in result.not_migrated) or "none"),
@@ -602,5 +901,7 @@ def _report_md(result, files):
     for title, items in (("Errors", result.errors), ("Warnings", result.warnings)):
         if items:
             out += ["", f"## {title}", ""] + [f"- {m}" for m in items]
-    out += ["", "Per-line detail is in `migration-report.json` (line numbers and targets only, never text).", ""]
+    out += ["", "Per-line detail is in `migration-report.json`: line numbers, targets and line hashes, never text. A hash "
+            "of a short line can be confirmed by guessing, so in Hybrid and Private mode treat this report as local "
+            "content and don't commit it.", ""]
     return "\n".join(out)

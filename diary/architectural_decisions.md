@@ -7,7 +7,7 @@ from the code.
 Most recent decisions at top. Nothing is deleted: an entry that stops applying gets a label in its
 heading, `(Month YYYY; superseded by <slug>)` or `(Month YYYY; retired <Mon YYYY>: <reason>)`.
 
-Last full review: November 29, 2026
+Last full review: November 30, 2026
 
 ---
 

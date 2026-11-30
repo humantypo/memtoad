@@ -44,7 +44,8 @@ def cmd_check(args) -> int:
 
 def cmd_migrate(args) -> int:
     try:
-        result = migrate.run(args.diary, args.out, export_path=args.export, date=args.date, tracking=args.tracking)
+        result = migrate.run(args.diary, args.out, export_path=args.export, date=args.date, tracking=args.tracking,
+                             seeds_path=args.seeds)
     except migrate.MigrateError as exc:
         print(f"memtoad migrate: {exc}", file=sys.stderr)
         return 2
@@ -56,7 +57,9 @@ def cmd_migrate(args) -> int:
         print(f"  {source.rel} ({source.scope}): {counts['a']} verbatim, {counts['b']} converted, "
               f"{counts['c']} carried")
     print(f"  {len(result.records)} records" + (f", {result.export_used} archived texts from the export"
-                                                 if result.export_used else ""))
+                                                 if result.export_used else "")
+          + f"; {len(result.rows)} queue rows ({len(result.labels)} from 2.0 labels, "
+          f"{sum(1 for x in result.seeds if x[3] == 'created')} from seeds)")
     for message in result.errors:
         print(f"error: {message}")
     for message in result.warnings:
@@ -82,6 +85,8 @@ def main(argv=None) -> int:
     mig.add_argument("--out", required=True, help="an empty or new directory for the migrated tree and its report")
     mig.add_argument("--export", help="the JSONL file from `memstore export`, for a diary with enhanced memory")
     mig.add_argument("--date", required=True, help="the migration date, YYYY-MM-DD, used where 2.0 has no date")
+    mig.add_argument("--seeds", help="owner-verified overrides to seed the queue with: a JSON list of "
+                                     "{file, line, line_hash, found_by, subject, by}")
     mig.add_argument("--tracking", choices=migrate.TRACKINGS,
                      help="the 2.0 tracking mode, when the diary isn't in a git repository")
     mig.set_defaults(func=cmd_migrate)

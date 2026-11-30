@@ -133,7 +133,9 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - atomic writes.
 
   Build step 2 settled how the 2.0 files are read (design §4.8, "How the 2.0 files are read"):
-  - the command's flags, with `--apply` waiting for step 3;
+  - the command's flags. `--apply` was first planned for step 3, then moved to a cut-over step designed with the
+    renderer: the 2.0 skills would otherwise keep writing into files the records no longer read, and §4.4 would have
+    let a first render overwrite a committed 2.0 original;
   - tracking from git, which a disagreeing `--tracking` can't override;
   - the ported parser, held to memstore's by a parity test;
   - the export read in both directions;
@@ -144,6 +146,21 @@ These are general lessons for memtoad's own diary and for anyone designing with 
   - which session-context sections become state;
   - a report without line text;
   - independent verification.
+
+  Build step 3 settled the conversion (design §4.4, §4.8):
+  - labels become front matter with applied rows, by 2.0's own label rule, held to memstore's by the parity test;
+  - the "same set out of force" check;
+  - a seeds file for prose overrides and compaction flags, with line hashes and no phrase search;
+  - collisions counted in any state;
+  - only `, active` dropped from Index lines;
+  - the renderer never overwrites a file it didn't produce, and stops and reports instead;
+  - seed collisions counted in any state and any mode, replacing the earlier "Hybrid only, open tracked row";
+  - verification walks every written row against the labels and seeds, in both directions;
+  - the report holds line hashes, so in Hybrid and Private it counts as local content;
+  - the cut-over as build step 12.
+
+  The real diaries' Markdown, read with the ported rule, has zero labels in both store-backed installs, so their known
+  overrides all come in as seeds. This repo has three `superseded by` labels.
 
   A read-only check of the real diaries' Markdown (counts only, no stores opened) found:
   - no cross-file slug collisions (548 pointers in the two store-backed installs);
@@ -177,5 +194,8 @@ A suggested order: each step is usable and testable on its own.
 9. **`memtoad pack`** and `reviews.json` (§4.6).
 10. **Bootstrap:** the three modes, and the precedence instruction (§4.7, §4.11). Retire `/tidy`.
 11. **The shadow check** on Install B, Install A and this repo, then the level sitting (§4.8 steps 4 and 5).
+12. **The cut-over:** write a verified tree into the diary, decide where the 2.0 originals live, stop the 2.0 skills,
+    and do the first render, all as one step. Before copying anything, add the `local/` ignore rule and verify it with
+    `git check-ignore`. Never move an ignored file to a path git doesn't ignore.
 
 Tests come with each step. The pilot begins once the shadow check has been reviewed.
