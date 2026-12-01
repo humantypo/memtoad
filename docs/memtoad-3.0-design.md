@@ -363,8 +363,8 @@ skills would keep writing into files the records no longer read.
      ignored one only local output. The check compares the old `.gitignore` coverage with the new placement.
    - **What migration doesn't touch is reported too:** auto-memory and hand-written `CLAUDE.md` text are left
      unchanged and listed, so "not migrated" is visible rather than silent.
-4. **Shadow comparison.** Before anything is written into place, a one-shot script, independent of the migrator's code
-   and not part of the package, compares each 2.0 entry of all three installs with its record: full text, Index line,
+4. **Shadow comparison.** Before anything is written into place, a one-shot script
+   (`memtoad/tests/compare_migration.py`), independent of the migrator's code and not part of the package, compares each 2.0 entry of all three installs with its record: full text, Index line,
    digest, date, in or out of force. The owner then reads the rendered views. Local wrappers (Install A's Index-only
    startup) are outside both, and listed.
 5. **The level sitting.** It comes after the shadow comparison passes, once per install:

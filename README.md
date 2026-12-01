@@ -163,7 +163,7 @@ memtoad/
 │   ├── pyproject.toml
 │   ├── run.py                      # runs the tool from the plugin, nothing installed
 │   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`, `memtoad queue`, `memtoad pack`
-│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries
+│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries; compare_migration.py checks a migrated tree independently
 ├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
 │   ├── pyproject.toml
 │   ├── src/memstore/               # store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI

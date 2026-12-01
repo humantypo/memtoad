@@ -238,11 +238,15 @@ step 7 added capture: `memtoad queue add` and the session-historian skill, and s
 8 the hook's two conditions and the committer skill, step 9 the pack, and step 10
 bootstrap, context-capture, grill-me and `/tidy`'s retirement. What is left:
 
-11. **The shadow comparison script** on Install A, Install B and this repo, then the level sitting (§4.8). Each install's
+11. **The level sitting** (§4.8). The shadow comparison is done, on copies: 272 entries in Install A, 278 in Install B and 36
+    here, with no differences; it runs again on the real trees at the cut-over. A pack of either install is about 640 KB,
+    too big for one review, so how exit criterion 5 is reviewed is open. Each install's
     undated lessons that another install dates get that date.
 12. **The cut-over:** write a verified tree into the diary, put the originals where the views won't be, stop the 2.0 skills,
     and do the first render, as one step. First add the `local/` ignore rule and verify it with `git check-ignore`; this
-    repo is Hybrid and has none yet. Never move an ignored file to a path git doesn't ignore. Gate: every override the
+    repo is Hybrid and has none yet. Never move an ignored file to a path git doesn't ignore. **The 2.0 store stays tracked** until the owner decides about
+    its rows that aren't diary entries: in both installs, 1,655 rows from a project's own source whose files git doesn't hold,
+    so the store is their only copy in git. Run the comparison before setting the undated lessons' dates. Gate: every override the
     owner listed is an open row, and an empty list is their explicit statement. The Project Memory links in `CLAUDE.md`
     need the session view's path.
 13. **The release:** rewrite the README for 3.0, with the upgrade section (`memtoad migrate`, the seeds list, `/tidy` gone, the
