@@ -85,6 +85,9 @@ def _warn_if_not_shared(diary, what, probe, rel, top):
     if os.path.isabs(rule_file) or rule_file.startswith(".git/"):
         diary.warning(diary.path, f"the rule that ignores {what} is in {rule_file}, so a clone won't have it; put "
                                   f"{rel}/ in the repository's .gitignore")
+    elif gitscope.unstaged(rule_file, top):
+        diary.warning(diary.path, f"the rule that ignores {what} is in {rule_file}, which isn't staged; commit it, or a "
+                                  "clone will track what this one keeps local")
 
 
 def check_placement(diary: layout.Diary) -> None:

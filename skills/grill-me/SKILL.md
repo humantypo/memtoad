@@ -10,7 +10,9 @@ Interview the user relentlessly about every aspect of their plan until you reach
 Before asking any questions, read these three files in order:
 1. `diary/architectural_decisions.md`
 2. `diary/lessons_learned.md`
-3. `diary/session_context.md`
+3. `diary/session_context.md`, or `diary/local/session_context.md` if `diary/local/` exists
+
+With 3.0 records (`diary/records/` or `diary/local/` exists), those are generated views: "Principles in force" and the Index are current, and "No longer in force" is history. Read a record in full when its Index line bears on the plan. Also read the open rows in `diary/records/queue.json` and `diary/local/queue.json` (`"state": "open"`): a rule named as `subject` is in doubt, so raise it as a question, not as a constraint.
 
 With enhanced memory (`CLAUDE.md` contains `<!-- memtoad:store -->`), do not read the two big files whole: run the memstore command's `index`, read `diary/session_context.md`, then the digest paragraphs (or `get <pointer>` for the full entry) of the Index lines that bear on the plan, and `search "<topic>"` for anything the Index does not name.
 

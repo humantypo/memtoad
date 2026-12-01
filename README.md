@@ -1,6 +1,8 @@
 # Memtoad
 
-Persistent, readable project memory for Claude Code. Three markdown files. Nine skills. No cloud sync. Integrated with `/grill-me` logic to bring real-world longitudinal awareness to Claude Code interactions.
+Persistent, readable project memory for Claude Code. Three markdown files. Eight skills. No cloud sync. Integrated with `/grill-me` logic to bring real-world longitudinal awareness to Claude Code interactions.
+
+> **`release/3.0`, in development.** This branch's skills also handle 3.0 records, described with each skill below and in [docs/memtoad-3.0-design.md](docs/memtoad-3.0-design.md). `/bootstrap` sets up 3.0 records only, so it no longer offers enhanced memory, and `/tidy` is retired. Everything else on this page describes 2.0 diaries, which go on working; it is rewritten for the release.
 
 > **2.0: a diary that stays trustworthy for the life of a project**
 > - **Enhanced memory (optional, since 1.4).** A local, git-tracked database (`diary/memstore/`) keeps the exact full text of every architectural decision and lesson. Each session reads a compact Index instead of the whole diary and fetches a full entry only when it needs one. Entries can stay detailed, and the diary can keep growing for the life of the project without overflowing the context window. It is off by default. Turn it on with `/bootstrap`; see [Enable enhanced memory](#enable-enhanced-memory-optional).
@@ -147,7 +149,6 @@ memtoad/
 │   ├── committer/SKILL.md          # updates + stages the diary before a commit
 │   ├── context-capture/SKILL.md    # captures WIP state for context continuity
 │   ├── skill-inventory/SKILL.md    # audits all visible skills — local, plugin, built-in
-│   ├── tidy/SKILL.md               # labels superseded/retired entries, folds reversals, with evidence
 │   └── list/SKILL.md               # lists all available memtoad commands
 ├── commands/
 │   ├── bootstrap.md
@@ -157,7 +158,6 @@ memtoad/
 │   ├── committer.md
 │   ├── context-capture.md
 │   ├── skill-inventory.md
-│   ├── tidy.md
 │   └── list.md
 ├── memtoad/                        # 3.0 records tool, in development on release/3.0 (stdlib only, Python 3.9+)
 │   ├── pyproject.toml
@@ -345,37 +345,22 @@ One gap remains. The copy-read probe proves that a newer chromadb can read an ol
 
 ## The skills
 
-### `bootstrap` — sets up and populates a project
+### `bootstrap` — sets up a project
 
-Run once in any project directory after installing the plugin. Bootstrap is the complete project initialization tool: it sets up the diary filesystem, injects the CLAUDE.md section, configures `.gitignore`, inspects the codebase and available docs, then conducts a targeted Q&A to surface what code inspection alone cannot reveal.
+Run once in a project after installing the plugin. It sets up **3.0 records**, and changes nothing in a project that has a 2.0 diary. It needs Python 3.9 or later; nothing is installed.
 
-**Phase 0 — Project setup** (idempotent, safe to re-run):
-1. Creates `diary/` with three starter files containing sentinel markers if not already present
-2. Injects `## Project Memory` section into CLAUDE.md (or creates CLAUDE.md) if not already present
-3. Asks which gitignore mode to use and configures `.gitignore`:
-   - **Shared** — all diary files tracked; best for solo projects
-   - **Hybrid** — tracks decisions + lessons, ignores `session_context.md`; recommended for teams
-   - **Private** — ignores entire `diary/` and `CLAUDE.md`; each contributor manages diary locally
-4. Offers enhanced memory (opt-in): installs `memstore` into the project's Python environment, adds the `<!-- memtoad:store -->` block to CLAUDE.md, the `.gitattributes` line and an empty digest region to the two big files, and, for an existing diary, offers the first compaction
-
-**Phase 1 — Inspect**: reads CLAUDE.md, README.md, package manifests, docs directory, and recent git log.
-
-**Phase 2 — Q&A**: three targeted questions about current state gaps, non-obvious architectural decisions, and hard-won lessons.
-
-**Phase 3 — Write**: populates all three diary files with first-draft entries. Removes sentinel markers from files it writes.
-
-The skill detects which files already have entries (via the `<!-- memtoad:uninitialized -->` sentinel) and skips or merges accordingly. Safe on partially-initialized diaries.
+1. **Asks which files git tracks,** and sets `.gitignore` before creating anything:
+   - **Shared** — everything tracked; best for solo projects
+   - **Hybrid** — decisions, lessons and goals tracked; current state and session notes stay in the ignored `diary/local/`; for teams
+   - **Private** — all of `diary/`, and `CLAUDE.md`, ignored
+2. **Writes a first `state.md`** and checks with git that the mode is the one you chose.
+3. **Inspects** the docs, manifest and git log, then **asks**, one question at a time, about purpose and objectives, state, decisions and lessons. Goals are written only as you approve them.
+4. **Writes the records and renders the views.**
+5. **Points other memory at the diary:** a Project Memory section in `CLAUDE.md`, and in `AGENTS.md` if there is one, saying that the diary wins; and, only if you agree, one entry in Claude's auto-memory.
 
 **File**: `skills/bootstrap/SKILL.md`
 
-```markdown
----
-name: bootstrap
-description: Set up Memtoad for a project and populate the diary. Creates diary/ directory and files, injects CLAUDE.md Project Memory section, configures .gitignore, optionally enables enhanced memory (the memstore archive), then inspects the codebase and asks targeted questions to write first-draft diary entries. Run once after installing the plugin in a new project. Safe to re-run — idempotent setup, sentinel-based population.
----
-```
-
-**When to invoke**: once, immediately after installing the plugin in any project.
+**When to invoke**: once, after installing the plugin. Re-running it fills in what is missing.
 
 ---
 
@@ -383,7 +368,7 @@ description: Set up Memtoad for a project and populate the diary. Creates diary/
 
 Spawns a subagent to read all three diary files and synthesize a briefing. Runs from cold — the main conversation has no context yet, so spawning is appropriate here. Entries labelled `superseded by` or `retired` are read as history, never as current rules.
 
-With enhanced memory on, it runs **inline** instead: `index` prints both Indexes, it reads `session_context.md` and any not-yet-digested `[FULL]` entries, and it drills into a digest or `get <pointer>` only when an Index line bears on the task. When the Indexes are over their size budget it says so in one line and suggests `/tidy`. If the memstore command fails it says so and stops.
+With enhanced memory on, it runs **inline** instead: `index` prints both Indexes, it reads `session_context.md` and any not-yet-digested `[FULL]` entries, and it drills into a digest or `get <pointer>` only when an Index line bears on the task. When the Indexes are over their size budget it says so in one line. If the memstore command fails it says so and stops.
 
 With 3.0 records (`diary/records/` or `diary/local/`, in development on `release/3.0`), it runs **inline** too: `memtoad check`, then `memtoad queue list`, which shows every open row of the override queue first with its actions, then status proposals and anything due for another look. Then it reads the rendered views and offers to work the open rows one at a time. The owner decides each one, and the tool does the bookkeeping. A 2.0 diary is loaded as described above.
 
@@ -464,6 +449,8 @@ Uses `AskUserQuestion` for every question (not just binary choices), with 2–4 
 
 This is the key integration between the historian and the interviewer: grill-me can surface "we already made this decision" or "we learned this lesson the hard way" before the user has a chance to repeat a mistake.
 
+With 3.0 records it reads the rendered views and the open rows of the override queue, and raises a rule with an open row as a question rather than a constraint.
+
 **File**: `skills/grill-me/SKILL.md`
 
 ```markdown
@@ -481,12 +468,14 @@ description: Interview the user relentlessly about a plan or design until reachi
 
 Spawns a subagent to update `diary/session_context.md` with the current work-in-progress state, under the same session-log rule as `session-historian` (the current session and the one before it, by date). Use when Claude Code's context is about to be compressed, when switching tasks mid-session, or to checkpoint significant progress before it's lost.
 
+With 3.0 records it updates `state.md` inline and renders the views; it never edits a view.
+
 **File**: `skills/context-capture/SKILL.md`
 
 ```markdown
 ---
 name: context-capture
-description: Capture current work-in-progress state to diary/session_context.md for continuity across compact events. Use after significant progress, before context might be lost, or to check what was previously being worked on.
+description: Capture current work-in-progress state to the diary for continuity across compact events. Use after significant progress, before context might be lost, or to check what was previously being worked on.
 ---
 ```
 
@@ -517,36 +506,9 @@ Tracks first/last-seen dates and a description hash per skill in a state file at
 
 ---
 
-### `tidy` — curates the diary so what reads as in force is in force
-
-Runs **inline in the main conversation** (no agent spawn): each change is an editorial call the user should watch being made, not receive as a finished diff.
-
-`architectural_decisions.md` and `lessons_learned.md` are append-only, and archiving by date or size was tried once in a predecessor system and rejected, because archived content stopped being read (→ three-files-no-archiving, → archive-files-are-never-read). `tidy` keeps to that: it never removes an entry from what is read. What it fixes is **correctness**. `session-historian` labels what a new entry supersedes when it writes it; `tidy` finds what that missed, including a whole diary written before 2.0.
-
-It looks for four kinds of candidate, and only these:
-1. **An explicit reversal pair** (`This reverses (→ slug)`). In a plain diary it folds the pair into one entry: the current decision stays the operative text, the older one is compressed into one clause of the WHY, and the older slug survives as a `(…, supersedes slug)` header annotation. With enhanced memory it labels the older entry `superseded by` instead, because folding would leave its archived entry without a digest.
-2. **Supersession that was never written down.** It must quote the sentence in the later entry that does the replacing.
-3. **Retirement.** What the entry governs no longer exists, with the evidence named: what was grepped or checked, and what was found. A renamed thing is not a gone thing.
-4. **Owner-stated.** "Retire X because Y."
-
-It can also propose a **correction**: the smallest edit to an entry still in force whose wording names a replaced mechanism.
-
-**Lessons get stricter rules.** A lesson is retired only when the hazard itself can no longer occur. When a later entry carries its rule forward, `superseded by` is preferred, so the lesson keeps a pointer to where its rule lives now. A lesson another entry references is never retired.
-
-`tidy` never acts on age alone or on topic similarity, never deletes reasoning, never touches `session_context.md`, and never runs on a schedule or at the end of another skill. It shows every proposal with its evidence, applies only what the user confirms, and leaves the change unstaged for normal review.
-
-**File**: `skills/tidy/SKILL.md`
-
-**When to invoke**: on demand. Good moments:
-- once after upgrading an existing diary to 2.0;
-- after a refactor that removed or replaced something the diary describes;
-- when `/startup` reports that the Index is over budget.
-
----
-
 ### `list` — shows available commands
 
-Lists all Memtoad slash commands with one-line descriptions, plus a reminder that enhanced memory is enabled through `/bootstrap`. Useful when you can't remember what's available.
+Lists all Memtoad slash commands with one-line descriptions. Useful when you can't remember what's available.
 
 **File**: `skills/list/SKILL.md`
 
@@ -567,7 +529,6 @@ Each skill has a corresponding command wrapper in `commands/` that enables it as
 | `/grill-me` | Stress-test a plan with diary-informed questions |
 | `/context-capture` | Checkpoint WIP state to the diary |
 | `/skill-inventory` | Audit all visible skills — local, plugin, built-in |
-| `/tidy` | Curate the diary: label superseded/retired entries, fold reversals |
 | `/list` | Show all available Memtoad commands |
 
 ---

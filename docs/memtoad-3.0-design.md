@@ -479,7 +479,8 @@ built to the requirements §5.2 records for local scope.
   | yes | no | an error |
 
   Outside a git repository the directories decide, and `check` says scope wasn't verified. A Hybrid or Private rule
-  that a clone won't have (in `.git/info/exclude` or a global file) is a warning.
+  that a clone won't have (in `.git/info/exclude`, a global file, or a `.gitignore` that isn't staged) is a warning. That is the
+  only guard: if the rule is never committed, a clone reads as Shared, with nothing to show it.
 - **The leak invariant is that git tracks nothing local.** The local set is `diary/local/` in Hybrid and the whole
   diary directory in Private, where the views and the 2.0 originals are local too. An ignore rule alone doesn't ensure
   it: one `git add -f` defeats the rule for that file. `check` therefore requires:
@@ -530,10 +531,12 @@ built to the requirements §5.2 records for local scope.
 - **session-historian:** capture (§4.3), the state record, and `memtoad render`.
 - **committer:** `memtoad check` and `memtoad render`, then stages `diary/`. It never runs capture. If session-historian
   hasn't run this session, it says so and asks.
-- **bootstrap:** the `.gitignore` rule for the chosen mode, the directories, and the precedence statement with its single
-  consented auto-memory entry (§4.7).
+- **bootstrap:** the `.gitignore` rule for the chosen mode, before anything else; a first `state.md`; `memtoad check`, to
+  confirm the mode with git; goals, decisions and lessons the owner approves; the pointers and the precedence statement with
+  its single consented auto-memory entry (§4.7). It sets up 3.0 records only, and changes nothing in a 2.0 diary.
 - **`/tidy` is retired.** Its job is now capture plus the startup queue. The command is removed, and `list` drops it.
-- **grill-me and context-capture** read the rendered views as before. **skill-inventory** is unchanged.
+- **context-capture** updates `state.md` and renders; it writes nothing else. **grill-me** reads the views and the open rows,
+  and treats a rule in doubt as a question. **skill-inventory** is unchanged.
 - **The commit hook.** For 2.0 diaries it keeps 2.0's rule: deny `git commit` unless something under `diary/` is staged, or every staged path
   is documentation, or the project has no `diary/`. **It also passes when git ignores the whole diary directory,** which
   fixes 2.0's Private-mode bug, where it blocked every code commit. **With 3.0 records** a commit may need no diary change,

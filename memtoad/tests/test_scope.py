@@ -51,6 +51,7 @@ class RepoCase(kit.DiaryCase):
 
     def ignore(self, text):
         fmt.write_text(os.path.join(self.top, ".gitignore"), text)
+        git(self.top, "add", "-f", ".gitignore")  # a rule may hide the file itself
 
     def assert_error(self, fragment, report=None):
         report = report or check.run(self.diary)
@@ -136,6 +137,41 @@ class Mode(RepoCase):
         report = check.run(self.diary)
         self.assertEqual(report.errors, [])
         self.assertTrue(any("a clone won't have it" in m for m in messages(report, "warning")), messages(report))
+
+
+class UncommittedRules(RepoCase):
+    """A clone gets the committed .gitignore, so a rule that is only on this machine protects only this machine."""
+
+    def assert_warned(self, expected):
+        report = check.run(self.diary)
+        self.assertEqual(report.errors, [])
+        self.assertEqual(any("isn't staged" in m for m in messages(report, "warning")), expected, messages(report))
+
+    def test_hybrid_and_private(self):
+        for text, root in ((HYBRID, "records"), ("diary/\n", "local")):
+            shutil.rmtree(self.diary)
+            fmt.write_text(os.path.join(self.top, ".gitignore"), text)
+            self.add(kit.decision("a"), root=root)
+            git(self.top, "rm", "-qf", "--cached", "--ignore-unmatch", ".gitignore")
+            self.assert_warned(True)  # untracked
+            git(self.top, "add", ".gitignore")
+            self.assert_warned(False)
+
+    def test_a_rule_added_to_a_tracked_file(self):
+        self.ignore("*.log\n")
+        git(self.top, "commit", "-qm", "x")
+        self.add(kit.decision("a"))
+        fmt.write_text(os.path.join(self.top, ".gitignore"), "*.log\n" + HYBRID)
+        self.assert_warned(True)
+        git(self.top, "add", ".gitignore")
+        self.assert_warned(False)
+        git(self.top, "commit", "-qm", "y")
+        self.assert_warned(False)
+
+    def test_shared_has_no_rule_to_lose(self):
+        fmt.write_text(os.path.join(self.top, ".gitignore"), "*.log\n")
+        self.add(kit.decision("a"))
+        self.assert_warned(False)
 
 
 class Leaks(RepoCase):

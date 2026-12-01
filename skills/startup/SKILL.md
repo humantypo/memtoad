@@ -46,7 +46,7 @@ Use the Agent tool to spawn the `startup` subagent with this prompt:
 
 The two big diary files are an **Index** plus one-paragraph digests, with the full text of every entry in the tracked store `diary/memstore/`, so reading them whole defeats the point. Run **inline** (no agent), using the memstore command named in CLAUDE.md's `<!-- memtoad:store -->` block (written `memstore` below):
 
-1. `memstore index` prints both Indexes (one line per decision and per lesson, newest first) and lists any full entries that are not yet compacted. Lines under "No longer in force" are superseded or retired: history and what did not work, never current rules. If it prints a NOTICE that the Indexes are over budget, pass that on in one line and suggest `/tidy`; do nothing else about it.
+1. `memstore index` prints both Indexes (one line per decision and per lesson, newest first) and lists any full entries that are not yet compacted. Lines under "No longer in force" are superseded or retired: history and what did not work, never current rules. If it prints a NOTICE that the Indexes are over budget, pass that on in one line; do nothing else about it.
 2. Read `diary/session_context.md` in full: it is the current state and is never compacted.
 3. Read in full any entry the index command marked `[FULL]`: those are the newest, not yet digested, and sit below the digest region of the named file.
 4. Do **not** read the Digests region up front. When an Index line matters to the user's task, read that digest paragraph from the file (same order as the Index, ending in a `mem:` pointer) or the exact original with `memstore get <pointer>`. For a topic you cannot place, `memstore search "<query>"`.

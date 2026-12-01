@@ -119,7 +119,7 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 ## 4. Review status
 
 - **Revision 6:** the complexity review in `docs/mom/20261130-153256-memtoad-3-0-complexity-review/` gave verdicts on
-  the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** three fixes after its last round (listed in
+  the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** step 10's skill texts; three fixes after its last round (listed in
   the review's §9), the rewrite of the design into revision 6, the code cut, from step 9, that a quote
   is checked when a row is added and only warned about later; from step 8, the hook's conditions for Private and
   for 3.0 records; and from step 7: which queue a row goes
@@ -232,12 +232,12 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 ## 5. Build order
 
-Steps 1 to 9 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
+Steps 1 to 10 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
 the renderer; the queue and its actions. Steps 1 to 6 were then cut back to revision 6, and
 step 7 added capture: `memtoad queue add` and the session-historian skill, and step
-8 the hook's two conditions and the committer skill, and step 9 the pack. What is left:
+8 the hook's two conditions and the committer skill, step 9 the pack, and step 10
+bootstrap, context-capture, grill-me and `/tidy`'s retirement. What is left:
 
-10. **Bootstrap** (§4.12), the pointers in `CLAUDE.md` and `AGENTS.md`, and `/tidy`'s retirement.
 11. **The shadow comparison script** on Install A, Install B and this repo, then the level sitting (§4.8). Each install's
     undated lessons that another install dates get that date.
 12. **The cut-over:** write a verified tree into the diary, put the originals where the views won't be, stop the 2.0 skills,
@@ -245,5 +245,7 @@ step 7 added capture: `memtoad queue add` and the session-historian skill, and s
     repo is Hybrid and has none yet. Never move an ignored file to a path git doesn't ignore. Gate: every override the
     owner listed is an open row, and an empty list is their explicit statement. The Project Memory links in `CLAUDE.md`
     need the session view's path.
+13. **The release:** rewrite the README for 3.0, with the upgrade section (`memtoad migrate`, the seeds list, `/tidy` gone, the
+    hook's rules), and the plugin's version and description. memstore's `index` still suggests `/tidy` (`cli.py`).
 
 Tests come with each step. The pilot begins after the cut-over on Install B.

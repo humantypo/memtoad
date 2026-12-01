@@ -86,6 +86,12 @@ def tracked(path: str, top: str) -> list:
     return _split(_run(["ls-files", "-z", "--", path], top).stdout)
 
 
+def unstaged(path: str, top: str) -> bool:
+    """Whether a file has changes that the next commit wouldn't hold: untracked, or edited since it was staged."""
+    out = _run(["status", "--porcelain", "-z", "--", path], top).stdout
+    return any(entry[1:2] != b" " for entry in out.split(b"\0") if entry)
+
+
 def head(top: str):
     """The current commit, or None in a repository with no commits."""
     res = _run(["rev-parse", "--verify", "-q", "HEAD"], top, ok=(0, 1))
