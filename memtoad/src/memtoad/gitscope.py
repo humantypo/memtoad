@@ -92,9 +92,25 @@ def head(top: str):
     return os.fsdecode(res.stdout).strip() or None
 
 
-def committed(path: str, top: str) -> list:
-    """Files under a repository-relative path in the last commit."""
-    if head(top) is None:
+def commit(name: str, top: str):
+    """The full id of a commit, or None when `name` isn't one."""
+    res = _run(["rev-parse", "--verify", "-q", name + "^{commit}"], top, ok=(0, 1, 128))
+    sha = os.fsdecode(res.stdout).strip()
+    return sha if res.returncode == 0 and sha else None
+
+
+def commit_date(sha: str, top: str) -> str:
+    return os.fsdecode(_run(["show", "-s", "--format=%cs", sha], top).stdout).strip()
+
+
+def committed(path: str, top: str, sha: str = "HEAD") -> list:
+    """Files under a repository-relative path in a commit, the last one by default."""
+    if sha == "HEAD" and head(top) is None:
         return []
-    return _split(_run(["ls-tree", "-r", "-z", "--name-only", "HEAD", "--", path], top).stdout)
+    return _split(_run(["ls-tree", "-r", "-z", "--full-tree", "--name-only", sha, "--", path], top).stdout)
+
+
+def blob(sha: str, path: str, top: str) -> bytes:
+    """A committed file's bytes, untouched by attributes or filters."""
+    return _run(["cat-file", "blob", f"{sha}:{path}"], top).stdout
 

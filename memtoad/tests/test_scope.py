@@ -437,10 +437,22 @@ def worked_queues(case):
     return case.diary
 
 
+def packed(case):
+    from memtoad import pack
+    hybrid_diary(case)
+    git(case.top, "add", "-A")
+    git(case.top, "commit", "-qm", "x")
+    out = os.path.join(case.top, "pack.md")  # not ignored, so the oracle reads it
+    pack.write(case.diary, "HEAD", out)
+    case.assertIn("rule-c holds.", case.read(out))
+    return case.diary
+
+
 # Everything that writes tracked output: command -> (producer, live). Each producer takes a RepoCase and returns a tree
 # holding records/ and local/. A live producer writes into the diary, so git says what is tracked; migrate's output is
 # a scratch tree, where records/ is.
-TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "render": (rendered_diary, True), "queue": (worked_queues, True)}
+TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "render": (rendered_diary, True), "queue": (worked_queues, True),
+                     "pack": (packed, True)}
 READ_ONLY = ("check",)  # commands that write nothing at all
 
 
@@ -464,6 +476,9 @@ class Sentinels(RepoCase):
     def test_queue(self):
         self.assert_separated("queue")
 
+    def test_pack(self):
+        self.assert_separated("pack")
+
     def test_the_live_oracle_sees_a_leak_outside_records(self):
         hybrid_diary(self)
         fmt.write_text(os.path.join(self.top, "CLAUDE.md"), "SENTINEL in a status block\n")
@@ -479,7 +494,7 @@ class Sentinels(RepoCase):
 
     def test_every_command_is_classified(self):
         for name in cli.commands():
-            self.assertTrue(name in cli.NOT_BUILT or name in TRACKED_PRODUCERS or name in READ_ONLY,
+            self.assertTrue(name in TRACKED_PRODUCERS or name in READ_ONLY,
                             f"{name}: add it to TRACKED_PRODUCERS with its own sentinel test, or to READ_ONLY")
         self.assertEqual(set(TRACKED_PRODUCERS) - set(cli.commands()), set())
 

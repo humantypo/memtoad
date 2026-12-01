@@ -162,7 +162,7 @@ memtoad/
 ├── memtoad/                        # 3.0 records tool, in development on release/3.0 (stdlib only, Python 3.9+)
 │   ├── pyproject.toml
 │   ├── run.py                      # runs the tool from the plugin, nothing installed
-│   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`, `memtoad queue`; pack to come
+│   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`, `memtoad queue`, `memtoad pack`
 │   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries
 ├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
 │   ├── pyproject.toml

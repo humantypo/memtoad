@@ -129,8 +129,11 @@ def add(diary_path, found_by, evidence, subject=None, by=None, suspects=()):
                outcome=None, reason=None)
     tracked = diary.mode == "shared" or (diary.mode == "hybrid" and any(
         r.root.scope == "tracked" and evidence in r.searchable_text() for r in diary.records))
+    scope = "tracked" if tracked else "local"
+    if found_by != "owner" and not any(evidence in r.searchable_text() for r in diary.records):
+        raise QueueError("its evidence isn't found verbatim in a record")
     path = os.path.join(diary_path, "records" if tracked else "local", layout.QUEUE_FILE)
-    rows = next((q.rows for q in diary.queues if q.root.scope == ("tracked" if tracked else "local")), [])
+    rows = next((q.rows for q in diary.queues if q.root.scope == scope), [])
     _transact(diary_path, [(path, check.canonical_queue([*rows, row]))])
     return row["id"]
 
@@ -249,7 +252,7 @@ def build(diary_path, date=None):
     n = len(open_rows)
     out.append(f"OVERRIDE QUEUE: {n or 'no'} open row{'s' * (n != 1)}")
     for q, row in open_rows:
-        out += ["", *_row_lines(diary, by_id, q, row)]
+        out += ["", *row_lines(diary, by_id, q, row), *_action_lines(row)]
     for q, row in broken:
         out += ["", f"A row in the {q.root.scope} queue that check can't read:", "  " + fmt.dumps(row).replace("\n", "\n  ")]
 
@@ -280,7 +283,8 @@ def _where(diary, by_id, rec_id):
     return f"{rec_id} — {render.title(record)} ({rel})"
 
 
-def _row_lines(diary, by_id, q, row):
+def row_lines(diary, by_id, q, row):
+    """What a row says, for the listing and the review pack."""
     row_id, subject, by = row["id"], model.row_value(row, "subject"), model.row_value(row, "by")
     lines = [f"{row_id} ({q.root.scope} queue, found by {row['found_by']})"]
     if subject is None:
@@ -289,7 +293,7 @@ def _row_lines(diary, by_id, q, row):
     else:
         lines.append(f"  may no longer hold: {_where(diary, by_id, subject)}")
         if subject in by_id and subject not in {r.id for r in render.in_force(diary.records)}:
-            lines.append("  it is already out of force: repeat what put it out of force to settle the row, or dismiss it")
+            lines.append("  it is already out of force")
     stale = by in by_id and by not in {r.id for r in render.in_force(diary.records)}
     lines.append(f"  overridden by: {_where(diary, by_id, by) if by else 'no record yet'}"
                  + (", itself no longer in force" if stale else ""))
@@ -298,8 +302,12 @@ def _row_lines(diary, by_id, q, row):
     lines += ["    > " + line for line in row["evidence"].split("\n")]
     if model.row_value(row, "opened_at"):
         lines.append(f"  known since after commit {row['opened_at'][:12]}")
-    lines.append("  actions:")
-    if subject is None:
+    return lines
+
+
+def _action_lines(row):
+    row_id, lines = row["id"], ["  actions (to settle a row whose subject is already out of force, repeat what did that):"]
+    if model.row_value(row, "subject") is None:
         lines += [f"    name the subject:  memtoad queue name {row_id} --subject ID"]
     else:
         lines += [f"    restate:           draft the restatement now (the complete current rule, as a new record the owner "

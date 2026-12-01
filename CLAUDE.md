@@ -30,7 +30,7 @@ skills/
   list/SKILL.md                       — command listing
 commands/
   bootstrap.md / startup.md / ...     — slash command wrappers
-memtoad/                              — 3.0 records tool, in development (stdlib only, Python 3.9+): src/memtoad/ (formats, check with the mode and scope rules, migrate to a scratch tree with labels and seeded queue rows, render, queue actions), run.py (runs it from the plugin, nothing installed), tests/ (python3 -m unittest discover -s memtoad/tests; PYTHONPATH=memstore/src adds the 2.0 parser parity test)
+memtoad/                              — 3.0 records tool, in development (stdlib only, Python 3.9+): src/memtoad/ (formats, check with the mode and scope rules, migrate to a scratch tree with labels and seeded queue rows, render, queue actions, pack), run.py (runs it from the plugin, nothing installed), tests/ (python3 -m unittest discover -s memtoad/tests; PYTHONPATH=memstore/src adds the 2.0 parser parity test)
 memstore/                             — optional Python package for enhanced memory (pip install from the git subdirectory)
   src/memstore/                       — store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
   tests/                              — python -m pytest memstore/tests (stub embedder, no model download)

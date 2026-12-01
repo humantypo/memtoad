@@ -6,12 +6,8 @@ import argparse
 import os
 import sys
 
-from memtoad import __version__, check, fmt, gitscope, migrate, queue, render
+from memtoad import __version__, check, fmt, gitscope, migrate, pack, queue, render
 
-# Commands the design names that later build steps fill in (history doc §5).
-NOT_BUILT = {
-    "pack": "build step 9",
-}
 
 
 def _rel(path: str) -> str:
@@ -82,6 +78,16 @@ def cmd_render(args) -> int:
         return 1 if result.errors else 3
     if not result.written:
         print("every view is up to date")
+    return 0
+
+
+def cmd_pack(args) -> int:
+    try:
+        pack.write(args.diary, args.at, args.out)
+    except pack.PackError as exc:
+        print(fmt.printable(f"memtoad pack: {exc}"), file=sys.stderr)
+        return 1
+    print(f"wrote: {_rel(args.out)}")
     return 0
 
 
@@ -177,9 +183,11 @@ def build_parser():
 
     _add_queue_commands(sub)
 
-    for name, step in NOT_BUILT.items():
-        stub = sub.add_parser(name, help=f"not built yet ({step})")
-        stub.set_defaults(func=lambda args, name=name, step=step: _not_built(name, step))
+    pck = sub.add_parser("pack", help="write one file for a reviewer, from the tracked records at a commit")
+    pck.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
+    pck.add_argument("--at", required=True, metavar="COMMIT", help="the commit to read")
+    pck.add_argument("--out", required=True, metavar="FILE", help="the file to write; it must not exist")
+    pck.set_defaults(func=cmd_pack)
 
     return parser, sub
 
@@ -191,8 +199,3 @@ def commands() -> list:
 def main(argv=None) -> int:
     args = build_parser()[0].parse_args(argv)
     return args.func(args)
-
-
-def _not_built(name: str, step: str) -> int:
-    print(f"memtoad {name}: not built yet ({step} of the 3.0a build order)", file=sys.stderr)
-    return 2

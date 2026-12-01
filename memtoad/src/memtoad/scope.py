@@ -148,4 +148,5 @@ def _check_quote(diary: layout.Diary, row: dict, where: str) -> None:
     if not isinstance(evidence, str) or not evidence.strip():
         return
     if {r.root.scope for r in diary.records if evidence in r.searchable_text()} == {"local"}:
-        diary.error(where, "a tracked row quotes local text")
+        diary.error(where, "a tracked row quotes local text; put the quoted text back in a tracked record, or take it out of "
+                           "the local one")

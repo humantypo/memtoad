@@ -138,10 +138,8 @@ class Queues(kit.DiaryCase):
                     source="diary/session_context.md"),
         ])
         report = check.run(self.diary)
-        errors, warnings = messages(report, "error"), messages(report, "warning")
-        self.assertEqual(len(errors), 1, errors)
-        self.assertIn("q-0001", report.errors[0].path)
-        self.assertTrue(any("settled row" in m for m in warnings), warnings)
+        self.assertEqual(report.errors, [])
+        self.assertEqual([p.path.split()[-1] for p in report.warnings], ["q-0001", "q-0002"])
 
     def test_tracked_row_can_not_quote_local_text(self):
         self.add(({"id": "state", "kind": "state", "date": "2026-11-28"}, "private work state\n"), root="local")
@@ -219,11 +217,6 @@ class Cli(kit.DiaryCase):
         self.assertEqual(code, 1)
         self.assertIn("1 error, 0 warnings", out)
 
-    def test_unbuilt_commands(self):
-        for name in ("pack",):
-            code, _, err = self.run_cli(name)
-            self.assertEqual(code, 2)
-            self.assertIn("not built yet", err)
 
 
 if __name__ == "__main__":

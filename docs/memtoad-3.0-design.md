@@ -97,8 +97,9 @@ Install A's store is about 33 MB. The survey counted entries by pointer and didn
 
 - **No known override can disappear.** Every known override is settled in the records, dismissed with the owner's
   reason, or an **open row** in the queue. It may be known from the owner's list at migration, from capture, from a
-  review, or from the owner. An open row is shown first at every startup, and in every review pack, until it is settled
-  or dismissed. No row is ever deleted.
+  review, or from the owner. An open row is shown first at every startup until it is settled
+  or dismissed. A review pack shows the tracked queue's open rows, so in Hybrid it doesn't hold the local ones, and Private
+  has no pack. No row is ever deleted.
 - **Nothing is lost in migration.** The original 2.0 files are kept verbatim until the owner retires them: that is the
   guarantee. Every non-blank line is also accounted for in the migrated records (§4.8).
 - **One portable source.** The records are plain Markdown in the repo, and the views and the review pack are made from
@@ -236,8 +237,8 @@ Each scope has its own `queue.json`, present only in the modes that need one (§
 - **Every finding is its own row,** in the queue of its own scope, with its own evidence. Two findings about one override
   are two rows, grouped by subject at startup: shown twice is a nuisance, suppressed is a loss. Settling or dismissing
   one leaves the others. An exact repeat of an open row isn't added.
-- **Evidence** quotes a record of the queue's own scope, and `check` verifies it: an error on an open row, a warning on a
-  settled one. Two kinds are excepted: a migration row quotes its 2.0 `source`, and an `owner` row holds the owner's own
+- **Evidence** quotes a record of the queue's own scope. `queue add` refuses a quote no record holds; if the record is
+  edited later, `check` warns, because an error would stop the actions that settle the row. Two kinds are excepted: a migration row quotes its 2.0 `source`, and an `owner` row holds the owner's own
   words. **A tracked row never quotes text that only local records hold,** whoever found it.
 - **Rows are never deleted.** Settled rows stay. A dismissed row stays dismissed.
 - **Settling a row has three outcomes:** **retire** the subject, **supersede** it with an existing record, or **restate**
@@ -309,9 +310,10 @@ record is edited and `proposed_status` cleared. Goals are written or approved by
 deferrals and non-goals carry a `revisit` date, which flags the entry at startup and never retires it.
 
 ### 4.6 The review pack
-`memtoad pack --at <commit>` writes one self-contained Markdown file for a reviewer, from the tracked records at that
+`memtoad pack --at <commit> --out <file>` writes one self-contained Markdown file for a reviewer, from the tracked records at that
 commit: the open rows with their evidence and provenance; the dismissed rows whose records are still in force, with their
-reasons; the goals and state; and the **full text of every in-force record**. It says what it leaves out: auto-memory,
+reasons; the goals and state; and the **full text of every in-force record**, with carried 2.0 text. It refuses a commit whose
+records have errors, and never overwrites a file. It says what it leaves out: auto-memory,
 `CLAUDE.md`, and in Hybrid the local state. `git diff` on the records gives any baseline. Private has no pack.
 
 ### 4.7 External sources: precedence stated, then tested

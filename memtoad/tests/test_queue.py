@@ -303,6 +303,13 @@ class Adding(QueueCase):
         self.assertEqual(set(self.rows("local")), {"q-0002", "q-0003"})
         self.clean()
 
+    def test_editing_a_quoted_record_does_not_jam_the_queue(self):
+        self.add_row()
+        self.add(kit.decision("ttl-new", "TTL is set per endpoint now.\n"))
+        report = check.run(self.diary)
+        self.assertEqual((report.errors, len(report.warnings)), ([], 1))
+        queue.dismiss(self.diary, "q-0001", reason="no")
+
     def test_hybrid_before_local_exists(self):
         self.ignore(HYBRID)
         self.add_row(evidence="said aloud", found_by="owner", by=None)

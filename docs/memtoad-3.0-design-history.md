@@ -120,7 +120,8 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 - **Revision 6:** the complexity review in `docs/mom/20261130-153256-memtoad-3-0-complexity-review/` gave verdicts on
   the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** three fixes after its last round (listed in
-  the review's §9), the rewrite of the design into revision 6, the code cut, from step 8, the hook's conditions for Private and
+  the review's §9), the rewrite of the design into revision 6, the code cut, from step 9, that a quote
+  is checked when a row is added and only warned about later; from step 8, the hook's conditions for Private and
   for 3.0 records; and from step 7: which queue a row goes
   to, a replacement taking the level of what it replaces, and `supersede` always naming its successor. Two trial runs of
   the skills by a fresh agent found the last two: a changed detail would have demoted a principle, and the default
@@ -231,12 +232,11 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 ## 5. Build order
 
-Steps 1 to 8 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
+Steps 1 to 9 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
 the renderer; the queue and its actions. Steps 1 to 6 were then cut back to revision 6, and
 step 7 added capture: `memtoad queue add` and the session-historian skill, and step
-8 the hook's two conditions and the committer skill. What is left:
+8 the hook's two conditions and the committer skill, and step 9 the pack. What is left:
 
-9. **`memtoad pack`** (§4.6).
 10. **Bootstrap** (§4.12), the pointers in `CLAUDE.md` and `AGENTS.md`, and `/tidy`'s retirement.
 11. **The shadow comparison script** on Install A, Install B and this repo, then the level sitting (§4.8). Each install's
     undated lessons that another install dates get that date.

@@ -116,11 +116,9 @@ def _check_evidence(diary: layout.Diary, queue: layout.Queue, row: dict, where: 
     for record in diary.records:
         if record.root.scope == queue.root.scope and evidence in record.searchable_text():
             return
-    message = f"evidence isn't found verbatim in any {queue.root.scope} record"
-    if row.get("state") == "open":
-        diary.error(where, message)
-    else:
-        diary.warning(where, message + " (settled row: history is kept as is)")
+    # `queue add` refuses a quote no record holds. Later the record may be edited, and an error here would then stop the
+    # very actions that settle the row.
+    diary.warning(where, f"evidence isn't found verbatim in any {queue.root.scope} record; the quoted text may have changed")
 
 
 def canonical_queue(rows) -> str:
