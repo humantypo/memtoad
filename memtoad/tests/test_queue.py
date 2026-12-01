@@ -1,7 +1,7 @@
-"""`memtoad queue` and `memtoad objective` (design §4.2, §4.5, §4.12). Written before the code.
+"""`memtoad queue` (design §4.2, §4.12).
 
-The tool carries out a decision the owner has made. It computes hashes, keeps the keys unique and writes front matter;
-it never writes a rule's text.
+The tool carries out a decision the owner has made: the record and its row change together. It never writes a rule's
+text.
 """
 
 import contextlib
@@ -15,7 +15,7 @@ from unittest import mock
 
 import memtoad_testkit as kit
 from memtoad import check, cli, fmt, queue
-from test_scope import HYBRID, RepoCase, messages, state
+from test_scope import HYBRID, RepoCase, state
 
 RUN_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "run.py")
 
@@ -54,7 +54,7 @@ class QueueCase(RepoCase):
         self.assertEqual(self.snapshot(), before)
 
     def clean(self):
-        self.assertEqual(check.run(self.diary, write=False).diary.problems, [])
+        self.assertEqual(check.run(self.diary).diary.problems, [])
 
 
 class Applying(QueueCase):
@@ -64,8 +64,6 @@ class Applying(QueueCase):
         queue.supersede(self.diary, "q-0001")
         row = self.rows()["q-0001"]
         self.assertEqual((row["state"], row["outcome"], row["by"]), ("applied", "superseded", "ttl-new"))
-        self.assertEqual(row["hashes"], {"ttl-old": fmt.text_hash(body),
-                                         "ttl-new": fmt.text_hash(self.record(self.new)[1])})
         self.assertEqual(self.record(self.new)[0]["supersedes"], ["ttl-old"])
         self.assertEqual(self.record(self.old)[1], body)  # bodies never change, byte for byte
         self.clean()
@@ -81,7 +79,7 @@ class Applying(QueueCase):
         queue.retire(self.diary, "q-0001", date="2026-11-30", reason="the cache is gone")
         self.assertEqual(self.record(self.old)[0]["retired"], {"date": "2026-11-30", "reason": "the cache is gone"})
         row = self.rows()["q-0001"]
-        self.assertEqual((row["state"], row["outcome"], set(row["hashes"])), ("applied", "retired", {"ttl-old"}))
+        self.assertEqual((row["state"], row["outcome"]), ("applied", "retired"))
         self.clean()
 
     def test_retire_needs_a_date_and_a_reason(self):
@@ -129,8 +127,7 @@ class Applying(QueueCase):
         with mock.patch.object(check, "run", second_fails):
             self.refused("a new problem", queue.supersede, "q-0001")
 
-    def test_a_crash_between_the_two_writes_is_finished_by_rerunning(self):
-        self.one()
+    def crash_on_second_write(self, action, **kw):
         real, calls = fmt.write_text, []
 
         def crash(path, text):
@@ -140,11 +137,37 @@ class Applying(QueueCase):
             real(path, text)
         with mock.patch.object(fmt, "write_text", crash), mock.patch.object(queue, "_restore", lambda saved: None):
             with self.assertRaises(KeyboardInterrupt):
-                queue.supersede(self.diary, "q-0001")
+                action(self.diary, "q-0001", **kw)
         self.assertEqual(self.rows()["q-0001"]["state"], "open")  # still shown: nothing is lost
-        queue.supersede(self.diary, "q-0001")
-        self.assertEqual(self.record(self.new)[0]["supersedes"], ["ttl-old"])
+        action(self.diary, "q-0001", **kw)
         self.assertEqual(self.rows()["q-0001"]["state"], "applied")
+        self.clean()
+
+    def test_a_crash_between_the_writes_is_finished_by_rerunning(self):
+        self.one()
+        self.crash_on_second_write(queue.supersede)
+        self.assertEqual(self.record(self.new)[0]["supersedes"], ["ttl-old"])
+
+    def test_the_same_for_restate(self):
+        self.one()
+        path = self.add(kit.decision("ttl-full", "The complete current rule.\n"))
+        self.crash_on_second_write(queue.restate, by="ttl-full")
+        self.assertEqual(self.record(path)[0]["supersedes"], ["ttl-old"])
+        self.assertIn("ttl-new", self.rows()["q-0001"]["reason"])
+
+    def test_the_same_for_retire(self):
+        self.one(by=None, evidence="x", found_by="owner")
+        self.crash_on_second_write(queue.retire, date="2026-11-30", reason="gone")
+        self.assertEqual(self.record(self.old)[0]["retired"], {"date": "2026-11-30", "reason": "gone"})
+
+    def test_a_second_row_about_a_settled_subject_settles_safely(self):
+        self.write_queue([kit.row("q-0001", "ttl-old", "ttl-new", "TTL is per endpoint."),
+                          kit.row("q-0002", "ttl-old", "ttl-new", "per endpoint")])
+        queue.supersede(self.diary, "q-0001")
+        self.assertIn("already out of force", queue.listing(self.diary))  # the other row is still shown
+        queue.supersede(self.diary, "q-0002")
+        self.assertEqual(self.record(self.new)[0]["supersedes"], ["ttl-old"])
+        self.clean()
 
     def test_an_interrupted_write_restores_every_byte(self):
         self.one()
@@ -198,36 +221,24 @@ class Dismissing(QueueCase):
         self.refused("reason", queue.dismiss, "q-0001", reason=" ")
         queue.dismiss(self.diary, "q-0001", reason="different caches")
         row = self.rows()["q-0001"]
-        self.assertEqual((row["state"], row["reason"], set(row["hashes"])),
-                         ("dismissed", "different caches", {"ttl-old", "ttl-new"}))
+        self.assertEqual((row["state"], row["reason"]), ("dismissed", "different caches"))
         self.clean()
 
-    def test_dismissed_rows_reopen_and_can_be_dismissed_again(self):
+    def test_dismissing_one_row_leaves_new_evidence_open(self):
+        self.write_queue([kit.row("q-0001", "ttl-old", "ttl-new", "TTL is per endpoint."),
+                          kit.row("q-0002", "ttl-old", "ttl-new", "per endpoint")])
+        queue.dismiss(self.diary, "q-0001", reason="weak")
+        self.assertIn("q-0002", queue.listing(self.diary))
+
+    def test_it_stays_dismissed(self):
         self.one()
-        queue.dismiss(self.diary, "q-0001", reason="first")
+        queue.dismiss(self.diary, "q-0001", reason="no")
         self.add(kit.decision("ttl-old", "TTL changed.\n"))
-        listing = queue.listing(self.diary)
-        self.assertIn("reopened", listing)
-        self.assertIn("first", listing)
-        queue.dismiss(self.diary, "q-0001", reason="second")
-        row = self.rows()["q-0001"]
-        self.assertEqual((row["state"], row["reason"], row["hashes"]["ttl-old"]),
-                         ("dismissed", "second", fmt.text_hash("TTL changed.\n")))
-        self.clean()
-
-    def test_a_refused_action_does_not_even_reopen_rows(self):
-        self.write_queue([
-            kit.row("q-0001", "ttl-old", "ttl-new", "TTL is per endpoint.", state="dismissed", reason="r",
-                    hashes={"ttl-old": fmt.text_hash("stale"), "ttl-new": fmt.text_hash("stale")}),
-            kit.row("q-0002", "other", None, "Another rule.", found_by="owner")])
-        self.refused("--by", queue.supersede, "q-0002")
-        queue.dismiss(self.diary, "q-0002", reason="still holds")
-        self.assertEqual(self.rows()["q-0001"]["state"], "open")  # written along with the action
+        self.assertIn("no open rows", queue.listing(self.diary))
 
     def test_dismiss_an_unresolved_capture(self):
         self.write_queue([kit.row("q-0001", None, "ttl-new", "TTL is per endpoint.", suspects=["ttl-old", "other"])])
         queue.dismiss(self.diary, "q-0001", reason="nothing")
-        self.assertEqual(set(self.rows()["q-0001"]["hashes"]), {"ttl-new", "ttl-old", "other"})
         self.clean()
 
 
@@ -251,19 +262,6 @@ class Naming(QueueCase):
         queue.name(self.diary, "q-0001", subject="other")
         self.assertEqual(self.rows()["q-0001"]["subject"], "other")
 
-    def test_a_key_with_a_row_in_any_state_is_refused(self):
-        for settled in ({"state": "open"}, {"state": "applied", "outcome": "superseded"},
-                        {"state": "dismissed", "reason": "r", "hashes": {
-                            "ttl-old": fmt.text_hash(self.record(self.old)[1]),
-                            "ttl-new": fmt.text_hash(self.record(self.new)[1])}}):
-            self.unresolved(kit.row("q-0002", "ttl-old", "ttl-new", "TTL is per endpoint.", **settled))
-            self.refused("q-0002 already covers", queue.name, "q-0001", subject="ttl-old")
-
-    def test_a_key_is_refused_when_applying_moves_it_too(self):
-        self.write_queue([kit.row("q-0001", "ttl-old", None, "TTL is five minutes.", found_by="owner"),
-                          kit.row("q-0002", "ttl-old", "ttl-new", "TTL is per endpoint.")])
-        self.refused("q-0002 already covers", queue.supersede, "q-0001", by="ttl-new")
-
     def test_bad_subjects(self):
         self.unresolved()
         self.add(state())
@@ -280,21 +278,6 @@ class Scope(QueueCase):
         self.add(state("## Current State\n\nprivate words, seen in a session\n"), root="local")
         self.write_queue([kit.row("q-0001", "ttl-old", None, "private words", found_by="owner")], root="local")
         self.write_queue([kit.row("q-0002", "other", None, "Another rule.", found_by="owner")])
-
-    def test_local_reason_into_a_tracked_record_is_refused(self):
-        self.refused("local text", queue.retire, "q-0001", date="2026-11-30", reason="private words")
-
-    def test_local_text_wrapped_in_other_words_is_refused(self):
-        wrapped = "It doesn't apply: the notes say private words,\n  seen in a session, but caches differ."
-        self.refused("local text", queue.retire, "q-0001", date="2026-11-30", reason=wrapped)
-        self.refused("local text", queue.dismiss, "q-0002", reason=wrapped)
-
-    def test_words_that_tracked_records_hold_too_are_fine(self):
-        self.add(kit.decision("shared", "private words, seen in a session\n"))
-        queue.dismiss(self.diary, "q-0002", reason="private words, seen in a session")
-
-    def test_local_reason_into_a_tracked_row_is_refused(self):
-        self.refused("local text", queue.dismiss, "q-0002", reason="private words")
 
     def test_a_local_row_may_hold_local_text(self):
         queue.dismiss(self.diary, "q-0001", reason="private words")
@@ -339,12 +322,20 @@ class Listing(QueueCase):
                      "draft the restatement now", "queue retire q-0002", "queue dismiss q-0002",
                      "diary/records/decisions/ttl-old.md", "diary/records/decisions/ttl-new.md"):
             self.assertIn(part, second)
-        for part in ("in progress", "proposed: done", "objective confirm ship", "objective reject ship", "plan"):
+        for part in ("in progress", "proposed: done", "plan"):
             self.assertIn(part, text)
 
     def test_the_date_must_be_a_date(self):
         with self.assertRaisesRegex(queue.QueueError, "date"):
             queue.listing(self.diary, date="today")
+
+    def test_rows_about_one_subject_stand_together(self):
+        self.write_queue([kit.row("q-0001", "ttl-old", None, "x", found_by="owner"),
+                          kit.row("q-0002", "other", None, "x", found_by="owner"),
+                          kit.row("q-0003", "ttl-old", "ttl-new", "x", found_by="owner")])
+        text = queue.listing(self.diary)
+        places = [text.index(x + " (") for x in ("q-0001", "q-0003", "q-0002")]
+        self.assertEqual(places, sorted(places))
 
     def test_nothing_open(self):
         self.assertIn("no open rows", queue.listing(self.diary))
@@ -395,28 +386,6 @@ class Listing(QueueCase):
         self.add(kit.decision("ttl-new", "TTL \x1b[31mred\x07.\n"))
         self.one(evidence="TTL \x1b[31mred\x07.")
         self.assertNotIn("\x1b", queue.listing(self.diary))
-
-
-class Objectives(QueueCase):
-    def setUp(self):
-        super().setUp()
-        self.path = self.add(({"id": "ship", "kind": "objective", "date": "2026-11", "status": "in progress",
-                               "proposed_status": {"to": "done", "date": "2026-11-27"}}, "Ship it.\n"))
-
-    def test_confirm(self):
-        queue.confirm(self.diary, "ship")
-        meta, body = self.record(self.path)
-        self.assertEqual((meta["status"], meta["proposed_status"], body), ("done", None, "Ship it.\n"))
-        self.refused("no proposed status", queue.confirm, "ship")
-
-    def test_reject(self):
-        queue.reject(self.diary, "ship")
-        self.assertEqual(self.record(self.path)[0]["status"], "in progress")
-        self.assertIsNone(self.record(self.path)[0]["proposed_status"])
-
-    def test_only_objectives(self):
-        self.refused("isn't an objective", queue.confirm, "ttl-old")
-        self.refused("doesn't exist", queue.reject, "nope")
 
 
 class Cli(QueueCase):

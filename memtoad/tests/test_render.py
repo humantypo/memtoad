@@ -13,7 +13,6 @@ import memtoad_testkit as kit
 from memtoad import cli, fmt, gitscope, migrate, render
 from test_scope import HYBRID, RepoCase, git, state
 
-START, END = "<!-- memtoad:status:start -->", "<!-- memtoad:status:end -->"
 DECISIONS, LESSONS, SESSION = "diary/architectural_decisions.md", "diary/lessons_learned.md", "diary/session_context.md"
 STATE_BODY = ("## Arc\n\n- It began.\n\n## Current State\n\nThe cache\nis live.\n\nA second paragraph.\n\n"
               "## Most Recent Sessions\n\nWork.\n")
@@ -86,24 +85,20 @@ class RenderCase(RepoCase):
             self.add(({"id": stem, "kind": "carried", "date": "2026-11-29", "source": f"diary/{stem}.md"},
                       f"Loose text from {stem}.\n"))
 
-    def claude_md(self, name="CLAUDE.md", inside=""):
-        self.put(name, f"# Mine\r\nkept exactly  \n\n{START}\n{inside}{END}\n\ntail without newline")
-
 
 class Views(RenderCase):
     def setUp(self):
         super().setUp()
         self.shared()
-        self.claude_md()
         self.result = self.run_ok()
 
     def test_decisions_view(self):
         text = self.text(DECISIONS)
         self.assertIn("Generated from `diary/records/`; edit the records.", text)
-        self.assertIn("<!-- rec:rule-new -->\n## rule-new (November 18, 2026)\n\nNew text.\n<!-- /rec:rule-new -->", text)
+        self.assertIn("## rule-new (November 18, 2026)\n\nNew text.\n", text)
         self.assertIn("## rule-bare\n\nNo heading here.", text)  # a body with no heading gets its title
         self.assertLess(text.index("New text."), text.index("No heading here."))  # newest first, undated last
-        self.assertIn("- [A detail title (2026-08)](records/decisions/rule-detail.md) <!-- rec:rule-detail -->", text)
+        self.assertIn("- [A detail title (2026-08)](records/decisions/rule-detail.md)", text)
         self.assertNotIn("Hidden detail.", text)
         self.assertIn("rule-old — superseded by [rule-new](records/decisions/rule-new.md)", text)
         self.assertIn("rule-gone — retired 2026-11: the code was removed", text)
@@ -125,15 +120,6 @@ class Views(RenderCase):
         self.assertIn("**in progress** — [Ship 3.0a.](records/goals/ship-it.md) (proposed: done, 2026-11-27)", text)
         self.assertIn("[No hosted service.](records/goals/not-that.md) (revisit 2027-03)", text)
         self.assertIn("Loose text from session_context.", text)
-
-    def test_status_block(self):
-        text = self.text("CLAUDE.md")
-        self.assertTrue(text.startswith(f"# Mine\r\nkept exactly  \n\n{START}\n"))
-        self.assertTrue(text.endswith(f"{END}\n\ntail without newline"))
-        for part in ("Keep memory usable.", "[Ship 3.0a.](diary/records/goals/ship-it.md)", "The cache\nis live."):
-            self.assertIn(part, text)
-        self.assertNotIn("A second paragraph.", text)
-        self.assertNotIn("No hosted service.", text)
 
     def test_deterministic_and_repeatable(self):
         first = self.snapshot()
@@ -169,60 +155,19 @@ class Edits(RenderCase):
         self.shared()
         self.run_ok()
 
-    def test_an_edit_in_one_block_traces_to_its_record(self):
+    def test_an_edit_stops_everything_and_shows_the_difference(self):
         self.edit(DECISIONS, "New text.", "New text, edited.")
+        self.add(kit.lesson("lesson-one", "Changed.\n"))
         c = self.run_conflict().conflicts[0]
-        self.assertEqual((c.key, c.reason, c.record, c.choices), (DECISIONS, "edited", "rule-new", ("take", "keep", "abort")))
+        self.assertEqual((c.key, c.reason, c.choices), (DECISIONS, "edited", ("take", "abort")))
         self.assertIn("-New text, edited.", c.diff)
 
-    def test_an_edit_to_an_index_line_traces(self):
-        self.edit(DECISIONS, "[A detail title (2026-08)]", "[A better title]")
-        self.assertEqual(self.run_conflict().conflicts[0].record, "rule-detail")
-
-    def test_an_edit_outside_blocks_or_across_two_cannot_be_kept(self):
-        original = self.text(DECISIONS)
-        for old, new in (("# Architectural Decisions", "# Our Decisions"), ("New text.", "X"),
-                         ("<!-- /rec:rule-new -->\n", "")):
-            self.put(DECISIONS, original)
-            self.edit(DECISIONS, old, new)
-            if old == "New text.":
-                self.edit(DECISIONS, "No heading here.", "Y")
-            c = self.run_conflict().conflicts[0]
-            self.assertEqual((c.record, c.choices), (None, ("take", "abort")), old)
-
-    def test_a_record_change_elsewhere_does_not_blur_the_trace(self):
-        self.edit(DECISIONS, "New text.", "New text, edited.")
-        self.add(kit.decision("rule-bare", "Changed meanwhile.\n", date=None))
-        self.assertEqual(self.run_conflict().conflicts[0].record, "rule-new")
-
-    def test_keep_finishes_when_the_record_produces_the_edit(self):
+    def test_keeping_an_edit_means_changing_the_record(self):
         self.edit(DECISIONS, "New text.", "New text, edited.")
         self.add(kit.decision("rule-new", "## rule-new (November 18, 2026)\n\nNew text, edited.\n",
                               supersedes=["rule-old"]))
         self.run_ok()
-        self.edit(DECISIONS, "New text, edited.", "Again.")  # the accepted text is now the last render
-        self.assertEqual(self.run_conflict().conflicts[0].record, "rule-new")
-
-    def test_keep_finishes_when_another_record_changed_too(self):
-        self.edit(DECISIONS, "New text.", "New text, edited.")
-        self.add(kit.decision("rule-bare", "Changed meanwhile.\n", date=None))
-        self.add(kit.decision("rule-new", "## rule-new (November 18, 2026)\n\nNew text, edited.\n",
-                              supersedes=["rule-old"]))
-        self.run_ok()
-        for part in ("New text, edited.", "Changed meanwhile."):
-            self.assertIn(part, self.text(DECISIONS))
-
-    def test_a_half_kept_edit_is_still_a_conflict(self):
-        self.edit(DECISIONS, "New text.", "New text, edited, with more.")
-        self.add(kit.decision("rule-new", "## rule-new (November 18, 2026)\n\nNew text, edited.\n",
-                              supersedes=["rule-old"]))
-        self.run_conflict()
-
-    def test_an_edit_outside_the_blocks_is_not_lost_when_a_block_is_kept(self):
-        self.edit(DECISIONS, "# Architectural Decisions", "# Our Decisions")
-        self.edit(DECISIONS, "New text.", "New text, edited.")
-        self.add(kit.decision("rule-new", "## rule-new (November 18, 2026)\n\nNew text, edited.\n",
-                              supersedes=["rule-old"]))
+        self.edit(DECISIONS, "New text, edited.", "Again.")
         self.run_conflict()
 
     def test_take_touches_only_the_named_path(self):
@@ -243,35 +188,11 @@ class Edits(RenderCase):
         git(self.top, "commit", "-qam", "edit")
         self.run_conflict()
 
-    def test_restoring_the_committed_render_is_not_an_edit(self):
-        git(self.top, "add", "-A")
-        git(self.top, "commit", "-qm", "render")
-        self.add(kit.decision("rule-new", "## rule-new (November 18, 2026)\n\nChanged.\n", supersedes=["rule-old"]))
-        self.run_ok()
-        git(self.top, "checkout", "-q", "HEAD", "--", DECISIONS)
-        self.run_ok()
-        self.assertIn("Changed.", self.text(DECISIONS))
-
-    def test_an_edit_inside_and_outside_a_block_cannot_be_kept(self):
-        self.edit(DECISIONS, "# Architectural Decisions", "# Our Decisions")
-        self.edit(DECISIONS, "New text.", "X")
-        self.assertIsNone(self.run_conflict().conflicts[0].record)
-
     def test_line_endings_alone_are_not_an_edit(self):
         self.put(DECISIONS, self.text(DECISIONS).replace("\n", "\r\n"))
         self.run_ok()
         self.add(kit.decision("rule-bare", "Changed.\n", date=None))
         self.run_ok()
-
-    def test_marker_text_in_a_body_only_costs_the_keep_choice(self):
-        self.add(kit.decision("rule-bare", "Docs:\n<!-- /rec:rule-bare -->\nmore\n", date=None))
-        self.run_ok()
-        self.put(DECISIONS, self.text(DECISIONS).replace("\n", "\r\n"))  # no blocks to compare: the hash decides
-        self.add(kit.lesson("lesson-three", "x\n"))
-        self.add(kit.decision("rule-detail", "## Another title (August 2026)\n", level="detail", date="2026-08"))
-        self.run_ok()
-        self.edit(DECISIONS, "New text.", "X")
-        self.assertEqual(self.run_conflict().conflicts[0].choices, ("take", "abort"))
 
 
 class NeverOverwrites(RenderCase):
@@ -309,77 +230,11 @@ class NeverOverwrites(RenderCase):
     def test_an_unreadable_manifest_stops_the_render(self):
         self.shared()
         self.run_ok()
-        for bad in ("<<<<<<< HEAD\n", "[]\n", '{"outputs": {"x": 1}}\n'):
+        for bad in ("<<<<<<< HEAD\n", "[]\n", '{"outputs": {"x": 1}}\n', '{"outputs": {"x": "md5:0"}}\n'):
             self.put("diary/records/.render-manifest.json", bad)
             before = self.snapshot()
             self.assertTrue(render.run(self.diary).errors, bad)
             self.assertEqual(self.snapshot(), before)
-
-
-class StatusBlock(RenderCase):
-    def setUp(self):
-        super().setUp()
-        self.shared()
-
-    def test_no_sentinels_is_left_alone(self):
-        self.put("CLAUDE.md", f"# Mine\n\nDocs mention `{START}` inline.\n\n```\n{START}\n{END}\n```\n")
-        before = self.text("CLAUDE.md")
-        self.assertTrue(any("CLAUDE.md" in n for n in self.run_ok().notes))
-        self.assertEqual(self.text("CLAUDE.md"), before)
-
-    def test_malformed_sentinels_stop(self):
-        for body in (f"{START}\n", f"{END}\n{START}\n", f"{START}\n{END}\n{START}\n{END}\n"):
-            self.put("CLAUDE.md", body)
-            self.assertEqual(self.run_conflict().conflicts[0].reason, "malformed")
-
-    def test_foreign_text_between_sentinels_is_not_overwritten(self):
-        self.claude_md(inside="my own notes\n")
-        self.assertEqual(self.run_conflict().conflicts[0].reason, "unmanaged")
-
-    def test_an_edited_block_is_a_conflict_but_text_outside_is_free(self):
-        self.claude_md()
-        self.run_ok()
-        self.edit("CLAUDE.md", "# Mine", "# Still mine")
-        self.run_ok()
-        self.edit("CLAUDE.md", "Keep memory usable.", "Edited.")
-        c = self.run_conflict().conflicts[0]
-        self.assertEqual((c.key, c.record), ("CLAUDE.md", "why"))
-        self.run_ok(take=["CLAUDE.md"])
-        self.assertIn("# Still mine", self.text("CLAUDE.md"))
-
-    def test_a_sentinel_inside_a_record_stops(self):
-        self.claude_md()
-        self.add(goal("why", "purpose", f"Text\n{END}\nmore\n"))
-        before = self.snapshot()
-        self.assertTrue(render.run(self.diary).errors)
-        self.assertEqual(self.snapshot(), before)
-
-    def test_agents_md_symlink_survives_and_is_written_once(self):
-        self.claude_md()
-        os.symlink("CLAUDE.md", self.path("AGENTS.md"))
-        self.run_ok()
-        self.assertTrue(os.path.islink(self.path("AGENTS.md")))
-        self.assertEqual(self.text("CLAUDE.md").count(START), 1)
-        self.assertIn("CLAUDE.md", self.manifest()["outputs"])
-        self.assertNotIn("AGENTS.md", self.manifest()["outputs"])
-        self.run_ok()
-
-    def test_claude_md_as_the_symlink_survives(self):
-        self.claude_md("AGENTS.md")
-        os.symlink("AGENTS.md", self.path("CLAUDE.md"))
-        self.run_ok()
-        self.assertTrue(os.path.islink(self.path("CLAUDE.md")))
-        self.assertIn("Keep memory usable.", self.text("AGENTS.md"))
-
-    def test_a_link_out_of_the_project_is_not_followed(self):
-        other = tempfile.mkdtemp(prefix="memtoad-other-")
-        self.addCleanup(shutil.rmtree, other)
-        target = os.path.join(other, "CLAUDE.md")
-        fmt.write_text(target, f"{START}\n{END}\n")
-        os.symlink(target, self.path("CLAUDE.md"))
-        self.assertTrue(any("CLAUDE.md" in n for n in self.run_ok().notes))
-        with open(target) as fh:
-            self.assertEqual(fh.read(), f"{START}\n{END}\n")
 
 
 class Modes(RenderCase):
@@ -390,7 +245,6 @@ class Modes(RenderCase):
         self.add(state(STATE_BODY), root="local")
         self.add(({"id": "session_context", "kind": "carried", "date": "2026-11-29",
                    "source": "diary/session_context.md"}, "Local leftovers.\n"), root="local")
-        self.claude_md()
 
     def test_hybrid(self):
         self.hybrid()
@@ -400,10 +254,8 @@ class Modes(RenderCase):
         view = self.text("diary/local/session_context.md")
         for part in ("is live.", "Local leftovers.", "Keep memory usable."):
             self.assertIn(part, view)
-        self.assertIn("Keep memory usable.", self.text("CLAUDE.md"))
-        self.assertNotIn("is live.", self.text("CLAUDE.md"))
         self.assertNotIn("is live.", self.text(DECISIONS))
-        self.assertEqual(set(self.manifest()["outputs"]), {DECISIONS, LESSONS, "CLAUDE.md"})
+        self.assertEqual(set(self.manifest()["outputs"]), {DECISIONS, LESSONS})
         self.assertEqual(set(self.manifest("local")["outputs"]), {"diary/local/session_context.md"})
 
     def test_tracked_outputs_see_only_tracked_records(self):
@@ -425,43 +277,19 @@ class Modes(RenderCase):
         self.assertFalse(os.path.exists(os.path.join(clone, "c", SESSION)))
         self.assertNotIn("local", git(os.path.join(clone, "c"), "status", "--short"))
 
-    def private(self, ignore="diary/\nCLAUDE.md\n"):
+    def private(self, ignore="diary/\n"):
         self.ignore(ignore)
         self.add(kit.decision("rule-a", "Rule A holds.\n"), root="local")
         self.add(goal("why", "purpose", "Keep memory usable.\n"), root="local")
         self.add(state(STATE_BODY), root="local")
-        self.claude_md()
 
     def test_private(self):
         self.private()
         self.run_ok()
-        self.assertIn("is live.", self.text("CLAUDE.md"))
         self.assertIn("Rule A holds.", self.text(DECISIONS))
         self.assertIn("is live.", self.text("diary/local/session_context.md"))
         self.assertFalse(os.path.exists(self.path("diary/records")))
         self.assertEqual(git(self.top, "ls-files", "-co", "--exclude-standard").split(), [".gitignore"])
-
-    def test_private_refuses_a_claude_md_git_does_not_ignore(self):
-        self.private("diary/\n")
-        before = self.text("CLAUDE.md")
-        result = self.run_ok()
-        self.assertTrue(any("CLAUDE.md" in n and "doesn't ignore" in n for n in result.notes), result.notes)
-        self.assertEqual(self.text("CLAUDE.md"), before)
-
-    def test_private_refuses_a_force_added_claude_md(self):
-        self.private()
-        git(self.top, "add", "-f", "CLAUDE.md")
-        before = self.text("CLAUDE.md")
-        self.run_ok()
-        self.assertEqual(self.text("CLAUDE.md"), before)
-
-    def test_private_refuses_through_a_symlink_to_a_tracked_file(self):
-        self.private()
-        os.rename(self.path("CLAUDE.md"), self.path("NOTES.md"))
-        os.symlink("NOTES.md", self.path("CLAUDE.md"))  # the link is ignored, its target isn't
-        before = self.text("NOTES.md")
-        self.run_ok()
-        self.assertEqual(self.text("NOTES.md"), before)
 
     def assert_refused(self, fragment, **kw):
         before = self.snapshot()
@@ -481,7 +309,7 @@ class Modes(RenderCase):
         self.assert_refused("would be committed")
 
     def test_private_refuses_a_view_git_would_commit(self):
-        self.private("diary/*\n!diary/lessons_learned.md\nCLAUDE.md\n")
+        self.private("diary/*\n!diary/lessons_learned.md\n")
         self.assert_refused("would be committed")
 
     def test_a_local_path_already_in_the_index_is_refused(self):
@@ -510,14 +338,6 @@ class Modes(RenderCase):
         shutil.rmtree(self.path("diary/records"))  # by its directories alone this reads as Private
         self.assert_refused("--no-git", use_git=False)
 
-    def test_a_scratch_tree_never_touches_the_project_beside_it(self):
-        self.ignore("diary/\n")  # a scratch tree inside the project, ignored
-        self.shared()
-        self.claude_md()
-        before = self.text("CLAUDE.md")
-        self.run_ok(use_git=False)
-        self.assertEqual(self.text("CLAUDE.md"), before)
-
     def test_a_migrated_scratch_tree_renders(self):
         src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "store")
         out = os.path.join(self.top, "out")
@@ -527,7 +347,7 @@ class Modes(RenderCase):
         self.assertEqual((result.errors, result.conflicts), ([], []))
         with open(os.path.join(out, "architectural_decisions.md"), encoding="utf-8") as fh:
             text = fh.read()
-        self.assertIn("- [Queue is tracked (Nov 18, 2026)](records/decisions/queue-is-tracked.md)", text)
+        self.assertIn("- [Queue is tracked (Nov 18, 2026), active](records/decisions/queue-is-tracked.md)", text)
         self.assertIn("Queue is advice — superseded by", text)
 
 
@@ -544,7 +364,7 @@ class Cli(RenderCase):
         self.edit(DECISIONS, "New text.", "Edited.")
         code, out = self.run_cli()
         self.assertEqual(code, 3)
-        for part in ("-Edited.", "rule-new", "--take " + DECISIONS, "keep", "abort", "nothing was written"):
+        for part in ("-Edited.", "put it in the record", "--take " + DECISIONS, "abort", "nothing was written"):
             self.assertIn(part, out)
         self.assertEqual(self.run_cli("--take", DECISIONS)[0], 0)
         self.add(kit.decision("bad", supersedes=["missing"]))

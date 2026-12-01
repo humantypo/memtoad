@@ -1,8 +1,8 @@
-"""`memtoad migrate`: build step 2, the lossless export and the coverage check (design §4.8 steps 1 and 3).
+"""`memtoad migrate` (design §4.8): a 2.0 diary into a 3.0 records tree, in an empty scratch directory.
 
-Reads a 2.0 diary (and, for a store-backed install, the JSONL file from `memstore export`) and writes a 3.0 records
-tree into an empty scratch directory. It never writes into the diary: `--apply` comes with build step 3, which converts
-2.0 labels into front matter. Until then a migrated tree would show labelled entries as in force.
+Reads a 2.0 diary (and, for a store-backed install, the JSONL file from `memstore export`). It never writes into the
+diary. The original files, kept verbatim until the owner retires them, are the guarantee that nothing is lost; the
+coverage check below shows where each line went.
 
 Every non-blank line of every 2.0 diary file is claimed exactly once, in one of three categories:
 
@@ -32,7 +32,6 @@ REGION_HEADERS = ("**Index**", "**Digests**", "**No longer in force**")  # prefi
 EXACT_HEADERS = ("**Index** (newest first; the digests below follow the same order)", "**Digests**",
                  "**No longer in force** (superseded or retired; kept for their reasons and for what did not work)")
 LAST_UPDATED = re.compile(r"^\*Last updated: (.+)\*\s*$")
-TRACKINGS = ("shared", "hybrid", "private")
 REPORT_JSON = "migration-report.json"
 REPORT_MD = "migration-report.md"
 
@@ -45,9 +44,8 @@ class MigrateError(Exception):
 class Claim:
     category: str  # "a", "b" or "c"
     target: str    # a record id, or "structure"
-    detail: str    # what the line became: "body", "index", "digest", "date", "queue row", "covered", or structure
+    detail: str    # what the line became: "body", "index", "digest", "date", or structure
     offset: int = -1  # for (a) and (c): the line's position in the target record's body
-    dropped: str = ""  # for an Index line: the 2.0 status word dropped from it (", active")
 
 
 @dataclass
@@ -85,12 +83,10 @@ class Result:
     not_migrated: list = field(default_factory=list)
     state_date_from: str = ""
     written: bool = False
-    toplevel: str = ""  # the git repository the diary is in, when it is in one
+    toplevel: str = ""  # the git repository the diary is in
     rows: list = field(default_factory=list)  # queue rows, each with a "_scope" key that isn't written
-    labels: list = field(default_factory=list)  # (source rel, line, slug, label) converted into front matter
-    seeds: list = field(default_factory=list)  # (source rel, line, row id, "created" or "covered")
-    seed_rows: dict = field(default_factory=dict)  # row id -> (source rel, line, subject, by, found_by)
-    status_words_dropped: int = 0
+    labels: list = field(default_factory=list)  # (source rel, line, slug) converted into front matter
+    seeds: list = field(default_factory=list)  # the accepted seeds, one per row
 
     def error(self, message):
         self.errors.append(message)
@@ -140,7 +136,6 @@ class LabelEvent:
     index: int      # line index of the heading or digest
     slug: str
     label: str      # as 2.0's label_of() returns it
-    evidence: str   # the heading or digest lead, verbatim in the line
 
 
 # ------------------------------------------------------------------------------------------------ inputs
@@ -152,23 +147,13 @@ def git_scopes(diary, stems, toplevel):
     return {s: ("local" if rel in hidden else "tracked") for s, rel in paths.items()}
 
 
-def _scopes(result, diary, stems, tracking):
-    """{stem: scope}. Inside a git repository git decides, and a --tracking that disagrees stops the migration;
-    --tracking is used only outside one. Only the three 2.0 modes are supported."""
-    if tracking and tracking not in TRACKINGS:
-        raise MigrateError(f"--tracking must be one of {', '.join(TRACKINGS)}")
+def _scopes(diary, stems):
+    """{stem: scope} and the repository. Only the three 2.0 modes are supported, and git decides which."""
     toplevel = gitscope.toplevel(diary)
-    if toplevel:
-        scopes = git_scopes(diary, stems, toplevel)
-        if tracking and _mode_of(scopes) != tracking:
-            raise MigrateError(f"--tracking {tracking} disagrees with git, which says "
-                               + (_mode_of(scopes) or "an unsupported mix") + "; git decides inside a repository")
-        return scopes, toplevel
-    if not tracking:
-        raise MigrateError("the diary isn't in a git repository, so its tracking can't be read; "
-                           "pass --tracking shared|hybrid|private")
-    ignored = {"shared": set(), "hybrid": {v2.SESSION_CONTEXT}, "private": set(stems)}[tracking]
-    return {s: ("local" if s in ignored else "tracked") for s in stems}, ""
+    if not toplevel:
+        raise MigrateError("the diary isn't in a git repository; migration needs git to tell tracked files from local "
+                           "ones, so run `git init` and set its .gitignore first")
+    return git_scopes(diary, stems, toplevel), toplevel
 
 
 def _mode_of(scopes):
@@ -244,7 +229,7 @@ def _migrate_entries_file(result, source, kind, export, used, built):
             result.error(f"{where}: {exc}")
             continue
         if label:
-            built["labels"].append(LabelEvent(source, entry.start, entry.slug, label, entry.heading))
+            built["labels"].append(LabelEvent(source, entry.start, entry.slug, label))
         n_text = len(entry.text.split("\n")) if entry.text else 0
         for k in range(n_text):
             if lines[entry.start + k].strip():
@@ -324,7 +309,7 @@ def _migrate_region(result, source, kind, region, export, used, built):
             result.warning(f"{where}: {slug}: the archived heading's label differs from the digest's; the digest's "
                            "is used, as in 2.0")
         if label:
-            built["labels"].append(LabelEvent(source, i, slug, label, v2.lead(line)))
+            built["labels"].append(LabelEvent(source, i, slug, label))
         date = emeta.get("date") if model.valid_date(emeta.get("date")) else ""
         if not date:
             y, mo, d = v2.lead_date(v2.lead(line))
@@ -353,15 +338,8 @@ def _migrate_region(result, source, kind, region, export, used, built):
             return
     for i, j in pairs:
         if j in records:
-            prefix = v2.lead(lines[j]).rstrip(".")
-            rest = lines[i][2 + len(prefix):]
-            dropped = rest if re.fullmatch(r",\s*active", rest) else ""  # 2.0's old positive status (§4.8)
-            index_text = lines[i][2:len(lines[i]) - len(dropped)]
             _claim(result, source, i, "b", records[j].id, "index")
-            source.claims[i].dropped = dropped
-            records[j].meta["index"] = index_text
-            if dropped:
-                result.status_words_dropped += 1
+            records[j].meta["index"] = lines[i][2:]
 
 
 # ------------------------------------------------------------------------------------------------ session context
@@ -407,36 +385,18 @@ def _migrate_session_context(result, source, built, fallback_date):
 
 # ------------------------------------------------------------------------------------------------ labels and seeds
 
-SEED_FIELDS = ("file", "line", "line_hash", "found_by", "subject", "by")
-
-
-def _order(result, source):
-    """Tracked files before ignored ones, then the files in their usual order (design §4.8, step 2)."""
-    return (0 if source.scope == "tracked" else 1, result.sources.index(source))
-
-
-def _new_row(result, keys, scope, subject, by, found_by, evidence, source, line, opened_at, state, outcome, bodies):
-    row_id = f"q-{len(result.rows) + 1:04d}"
-    hashes = {n: fmt.text_hash(bodies[n]) for n in (subject, by) if n is not None} if state != "open" else {}
-    row = {"_scope": scope, "id": row_id, "subject": subject, "by": by, "suspects": [], "found_by": found_by,
-           "evidence": evidence, "source": {"file": source.rel, "line": line + 1}, "opened_at": opened_at,
-           "state": state, "outcome": outcome, "reason": None, "hashes": hashes}
-    result.rows.append(row)
-    keys[(subject, by)] = row_id
-    return row_id
+SEED_FIELDS = {"file", "quote", "found_by", "subject", "by"}
 
 
 def _rule_records(built):
     return {r.id: r for r in built["records"] if r.meta.get("kind") in ("decision", "lesson")}
 
 
-def _convert_labels(result, built, keys, opened_at):
-    """2.0 heading and digest labels become front matter, each with an applied queue row as history (§4.8)."""
+def _convert_labels(result, built):
+    """2.0 heading and digest labels become front matter (§4.8). The body keeps its heading, label and all."""
     rules = _rule_records(built)
-    bodies = {r.id: r.body for r in built["records"]}
-    for ev in sorted(built["labels"], key=lambda e: (_order(result, e.source), e.index)):
+    for ev in built["labels"]:
         where = f"{ev.source.rel}:{ev.index + 1}"
-        old = rules.get(ev.slug)
         parsed = v2.parse_label(ev.label)
         if parsed[0] == "superseded":
             successor = rules.get(parsed[1])
@@ -447,15 +407,9 @@ def _convert_labels(result, built, keys, opened_at):
                 result.error(f"{where}: {ev.slug} is labelled superseded by itself")
                 continue
             successor.meta["supersedes"] = sorted(set(successor.meta.get("supersedes", [])) | {ev.slug})
-            by, outcome = successor.id, "superseded"
         else:
-            old.meta["retired"] = {"date": parsed[1], "reason": parsed[2]}
-            by, outcome = None, "retired"
-        if (ev.slug, by) in keys:
-            continue  # one row per override
-        row_id = _new_row(result, keys, ev.source.scope, ev.slug, by, "migration", ev.evidence, ev.source, ev.index,
-                          opened_at, "applied", outcome, bodies)
-        result.labels.append((ev.source.rel, ev.index + 1, ev.slug, ev.label, row_id))
+            rules[ev.slug].meta["retired"] = {"date": parsed[1], "reason": parsed[2]}
+        result.labels.append((ev.source.rel, ev.index + 1, ev.slug))
 
 
 def _load_seeds(path):
@@ -466,68 +420,44 @@ def _load_seeds(path):
             seeds = fmt.loads(fmt.decode(fh.read()))
         except fmt.FormatError as exc:
             raise MigrateError(f"{path}: {exc}") from None
-    if not isinstance(seeds, list) or not all(isinstance(x, dict) for x in seeds):
-        raise MigrateError(f"{path}: the seeds file is a JSON list of objects")
+    if not isinstance(seeds, list):
+        raise MigrateError(f"{path}: the seeds file is a JSON list")
     for n, seed in enumerate(seeds, 1):
-        unknown = set(seed) - set(SEED_FIELDS)
-        missing = {"file", "line", "line_hash", "found_by", "subject"} - set(seed)
-        if unknown or missing:
-            raise MigrateError(f"{path}: seed {n}: " + (f"unknown fields {sorted(unknown)} " if unknown else "")
-                               + (f"missing fields {sorted(missing)}" if missing else ""))
+        if not isinstance(seed, dict) or set(seed) | {"by"} != SEED_FIELDS:
+            raise MigrateError(f"{path}: seed {n}: a seed is {{file, quote, found_by, subject, by}}; only by may be left out")
     return seeds
 
 
-def _seed_rows(result, built, seeds, keys, opened_at):
-    """Owner-verified overrides (prose partial overrides, compaction flags) become open rows (§4.8). The tool quotes
-    the line itself, so a seed names a line and its hash, never the evidence."""
+def _seed_rows(result, built, seeds, opened_at):
+    """The overrides the owner listed become open rows, each quoting the 2.0 file it was found in (§4.8). The quote is
+    the fingerprint: if the file no longer holds it, the seed is refused."""
     rules = _rule_records(built)
-    bodies = {r.id: r.body for r in built["records"]}
     by_rel = {s.rel: s for s in result.sources}
-    placed = []
     for n, seed in enumerate(seeds, 1):
-        label = f"seed {n} ({seed.get('file')}:{seed.get('line')})"
+        label, subject, by = f"seed {n}", seed["subject"], seed.get("by")
         source = by_rel.get(seed["file"])
-        line = seed["line"]
         if source is None:
-            result.error(f"{label}: not a 2.0 diary file of this migration; files are named "
-                         + ", ".join(sorted(by_rel)))
+            result.error(f"{label}: file must be one of " + ", ".join(sorted(by_rel)))
             continue
-        if type(line) is not int or not 1 <= line <= len(source.lines) or not source.lines[line - 1].strip():
-            result.error(f"{label}: no such non-blank line")
-            continue
-        if fmt.text_hash(source.lines[line - 1]) != seed["line_hash"]:
-            result.error(f"{label}: the line's hash doesn't match; the file changed since the seed was written")
+        if not isinstance(seed["quote"], str) or not seed["quote"].strip() \
+                or "\n".join(source.lines).count(seed["quote"]) != 1:
+            result.error(f"{label}: its quote isn't in {source.rel} exactly once")
             continue
         if seed["found_by"] not in model.MIGRATION_FOUND_BY:
             result.error(f"{label}: found_by must be migration or compaction")
             continue
-        subject, by = seed["subject"], seed.get("by")
-        bad = [x for x in (subject, by) if x is not None and x not in rules]
-        if subject is None or bad:
-            result.error(f"{label}: subject and by must name decisions or lessons" + (f"; not {bad}" if bad else ""))
+        if subject not in rules or (by is not None and by not in rules) or subject == by:
+            result.error(f"{label}: subject and by must name two different decisions or lessons (by may be null)")
             continue
-        if subject == by:
-            result.error(f"{label}: subject and by name the same record")
-            continue
-        placed.append((_order(result, source), line, n, source, subject, by, seed["found_by"]))
-    for _order_key, line, _n, source, subject, by, found_by in sorted(placed):
-        index = line - 1
-        existing = keys.get((subject, by))
-        if existing:
-            if index not in source.claims:
-                _claim(result, source, index, "b", existing, "covered")
-            result.seeds.append((source.rel, line, existing, "covered"))
-            continue
-        out_of_force = rules[subject].meta.get("retired") or any(
-            subject in (r.meta.get("supersedes") or []) for r in rules.values())
-        if out_of_force:
-            result.warning(f"{source.rel}:{line}: the seed's subject {subject} is already out of force by a 2.0 label")
-        row_id = _new_row(result, keys, source.scope, subject, by, found_by, source.lines[index], source, index,
-                          opened_at, "open", None, bodies)
-        result.seed_rows[row_id] = (source.rel, line, subject, by, found_by)
-        if index not in source.claims:
-            _claim(result, source, index, "b", row_id, "queue row")
-        result.seeds.append((source.rel, line, row_id, "created"))
+        if seed in result.seeds:
+            continue  # an exact repeat
+        if rules[subject].meta.get("retired") or any(subject in (r.meta.get("supersedes") or []) for r in rules.values()):
+            result.warning(f"{label}: {subject} is already out of force by a 2.0 label")
+        result.seeds.append(seed)
+        result.rows.append({
+            "_scope": source.scope, "id": f"q-{len(result.rows) + 1:04d}", "subject": subject, "by": by, "suspects": [],
+            "found_by": seed["found_by"], "evidence": seed["quote"], "source": source.rel, "opened_at": opened_at,
+            "state": "open", "outcome": None, "reason": None})
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -540,14 +470,14 @@ def _check_out(diary, out):
         raise MigrateError("--out must be an empty directory, or not exist yet")
 
 
-def run(diary, out, export_path=None, date=None, tracking=None, seeds_path=None) -> Result:
+def run(diary, out, export_path=None, date=None, seeds_path=None) -> Result:
     try:
-        return _run(diary, out, export_path, date, tracking, seeds_path)
+        return _run(diary, out, export_path, date, seeds_path)
     except gitscope.GitError as exc:
         raise MigrateError(str(exc)) from None
 
 
-def _run(diary, out, export_path, date, tracking, seeds_path) -> Result:
+def _run(diary, out, export_path, date, seeds_path) -> Result:
     if not date or not model.valid_date(date) or len(date) != 10:
         raise MigrateError("--date must be YYYY-MM-DD (the migration date, used where 2.0 has no date)")
     if not os.path.isdir(diary):
@@ -562,7 +492,7 @@ def _run(diary, out, export_path, date, tracking, seeds_path) -> Result:
     for s in DECISION_FILES:
         if s not in stems:
             raise MigrateError(f"no {s}.md in {diary}: not a 2.0 diary")
-    scopes, toplevel = _scopes(result, diary, stems, tracking)
+    scopes, toplevel = _scopes(diary, stems)
     result.toplevel = toplevel
     result.mode = _mode_of(scopes)
     if not result.mode:
@@ -582,9 +512,7 @@ def _run(diary, out, export_path, date, tracking, seeds_path) -> Result:
                 text = fmt.decode(fh.read())
             except fmt.FormatError as exc:
                 raise MigrateError(f"{path}: {exc}") from None
-        # Where the file sits, never how its tracking was learned, so the same diary always gives the same value.
-        rel = (gitscope.relative(path, toplevel) if toplevel
-               else f"{os.path.basename(os.path.abspath(diary))}/{stem}.md")
+        rel = gitscope.relative(path, toplevel)
         source = Source(stem, path, rel, scopes[stem], text.split("\n"))
         result.sources.append(source)
         has_region = has_region or v2.REGION_START in source.lines
@@ -603,10 +531,8 @@ def _run(diary, out, export_path, date, tracking, seeds_path) -> Result:
             _migrate_session_context(result, source, built, date)
     seeds = _load_seeds(seeds_path) if seeds_path else []
     if not result.errors:
-        opened_at = gitscope.head(toplevel) if toplevel else None
-        keys = {}
-        _convert_labels(result, built, keys, opened_at)
-        _seed_rows(result, built, seeds, keys, opened_at)
+        _convert_labels(result, built)
+        _seed_rows(result, built, seeds, gitscope.head(toplevel))
     for source in result.sources:
         _unclaimed_to_carried(result, source, built)
 
@@ -647,20 +573,16 @@ def _write(result, out):
     result.written = True
 
 
-
 # ------------------------------------------------------------------------------------------------ verification
 
 def verify(result, out, export_path):
     """Check the written tree against the 2.0 files and the export, by position, independently of the ledger."""
     tree = layout.load(out)
     by_id = {r.id: r for r in tree.records}
-    rows = {r.get("id"): (r, q.root.scope) for q in tree.queues for r in q.rows if isinstance(r, dict)}
     # Each file's scope, read from git again rather than taken from the ledger, so the scope check is independent.
-    truth = {}
-    if result.toplevel:
-        truth = git_scopes(os.path.dirname(result.sources[0].path), [s.stem for s in result.sources], result.toplevel)
+    truth = git_scopes(os.path.dirname(result.sources[0].path), [s.stem for s in result.sources], result.toplevel)
     for source in result.sources:
-        expected_scope = truth.get(source.stem, source.scope)
+        expected_scope = truth[source.stem]
         with open(source.path, "rb") as fh:
             lines = fmt.decode(fh.read()).split("\n")
         for i, line in enumerate(lines):
@@ -680,14 +602,6 @@ def verify(result, out, export_path):
                     result.error(f"{where}: carried into a record that isn't a carried record")
                 if rec is not None and rec.root.scope != expected_scope:
                     result.error(f"{where}: {claim.target} is {rec.root.scope}, but its 2.0 file was {expected_scope}")
-            elif claim.detail in ("queue row", "covered"):
-                row, row_scope = rows.get(claim.target, (None, None))
-                if row is None:
-                    result.error(f"{where}: queue row {claim.target} wasn't written")
-                elif claim.detail == "queue row" and (
-                        row_scope != expected_scope or row.get("evidence") != line
-                        or row.get("source") != {"file": source.rel, "line": i + 1}):
-                    result.error(f"{where}: queue row {claim.target} doesn't quote this line from its file's scope")
             elif claim.target == "structure":
                 ok = (line.strip() == "---" or line in (v2.REGION_START, v2.REGION_END)
                       or line in EXACT_HEADERS or line == FILE_TITLES.get(source.stem))
@@ -697,7 +611,7 @@ def verify(result, out, export_path):
                 rec = by_id.get(claim.target)
                 if rec is None:
                     result.error(f"{where}: {claim.target} wasn't written")
-                elif claim.detail == "index" and (rec.meta.get("index") or "") + claim.dropped != line[2:]:
+                elif claim.detail == "index" and rec.meta.get("index") != line[2:]:
                     result.error(f"{where}: the Index line isn't the index of {claim.target}")
                 elif claim.detail == "digest" and (
                         f"- {rec.meta.get('digest')} → `mem:diary/{source.stem}#{rec.id}`" != line):
@@ -724,10 +638,10 @@ def verify(result, out, export_path):
                 elif rec.meta.get("digest") is not None and rec.body != row["document"]:
                     result.error(f"export line {n}: {slug}: the record's text differs from the export byte for byte")
 
-    _verify_labels(result, tree, rows, truth)
+    _verify_labels(result, tree)
     _verify_queue(result, tree, truth)
 
-    report = check.run(out, write=False, use_git=False)  # a scratch tree: scope is checked above, against git
+    report = check.run(out, use_git=False)  # a scratch tree: scope is checked above, against git
     for p in report.diary.problems:
         (result.error if p.level == "error" else result.warning)(f"memtoad check: {os.path.relpath(p.path, out)}: "
                                                                  f"{p.message}")
@@ -736,51 +650,23 @@ def verify(result, out, export_path):
 
 
 def _verify_queue(result, tree, truth):
-    """Every written row is one migration meant to write, and every intended row was written, checked against the
-    2.0 lines re-read from disk and each file's scope re-read from git."""
-    expected = {}
-    for rel, line, slug, label, row_id in result.labels:
-        kind = v2.parse_label(label)
-        expected[row_id] = dict(rel=rel, line=line, subject=slug, by=kind[1] if kind[0] == "superseded" else None,
-                                found_by="migration", state="applied", outcome=kind[0], quote="contains")
-    for row_id, (rel, line, subject, by, found_by) in result.seed_rows.items():
-        expected[row_id] = dict(rel=rel, line=line, subject=subject, by=by, found_by=found_by, state="open",
-                                outcome=None, quote="equals")
-    sources = {s.rel: s for s in result.sources}
-    disk = {}
-    written = {}
-    for queue in tree.queues:
-        for row in queue.rows:
-            row_id = row.get("id") if isinstance(row, dict) else None
-            if row_id in written:
-                result.error(f"queue: {row_id} written twice")
-            written[row_id] = (row, queue.root.scope)
-    for row_id, (row, scope) in sorted(written.items(), key=lambda kv: str(kv[0])):
-        spec = expected.get(row_id)
-        if spec is None:
-            result.error(f"queue: {row_id} is no label or seed of this migration")
-            continue
-        source = sources[spec["rel"]]
-        if source.rel not in disk:
-            with open(source.path, "rb") as fh:
-                disk[source.rel] = fmt.decode(fh.read()).split("\n")
-        line_text = disk[source.rel][spec["line"] - 1]
-        evidence = row.get("evidence")
-        quoted = evidence == line_text if spec["quote"] == "equals" else (
-            isinstance(evidence, str) and evidence in line_text)
-        want_scope = truth.get(source.stem, source.scope)
-        if (scope != want_scope or not quoted or row.get("source") != {"file": spec["rel"], "line": spec["line"]}
-                or any(row.get(k) != spec[k] for k in ("subject", "by", "found_by", "state", "outcome"))):
-            result.error(f"queue: {row_id} doesn't match its {'label' if spec['quote'] == 'contains' else 'seed'} "
-                         f"at {spec['rel']}:{spec['line']}")
-    for row_id in sorted(set(expected) - set(written)):
-        result.error(f"queue: {row_id} was meant to be written but isn't")
-    for rel, line, row_id, how in result.seeds:
-        if how == "covered" and row_id not in written:
-            result.error(f"{rel}:{line}: the seed is mapped to {row_id}, which doesn't exist")
+    """Every seed is exactly one open row, in the queue of its file's scope, quoting that file as it is on disk."""
+    stems = {s.rel: s for s in result.sources}
+    expected = []
+    for seed in result.seeds:
+        source = stems[seed["file"]]
+        with open(source.path, "rb") as fh:
+            if seed["quote"] not in fmt.decode(fh.read()):
+                result.error(f"queue: a seed's quote isn't in {source.rel}")
+        expected.append((truth[source.stem], seed["subject"], seed.get("by"), seed["found_by"], seed["quote"], source.rel,
+                         "open"))
+    written = [(q.root.scope, r.get("subject"), r.get("by"), r.get("found_by"), r.get("evidence"), r.get("source"),
+                r.get("state")) for q in tree.queues for r in q.rows]
+    if sorted(map(repr, written)) != sorted(map(repr, expected)):
+        result.error(f"queue: the {len(written)} written rows aren't the {len(expected)} seeds")
 
 
-def _verify_labels(result, tree, rows, truth):
+def _verify_labels(result, tree):
     """The set of entries out of force is the same before and after (§4.8), read from the 2.0 files with 2.0's rule."""
     texts = {}
     for source in result.sources:
@@ -798,17 +684,6 @@ def _verify_labels(result, tree, rows, truth):
         result.error(f"{slug} was out of force in 2.0 ({before[slug]}) but is in force after migration")
     for slug in sorted(after - set(before)):
         result.error(f"{slug} was in force in 2.0 but is out of force after migration")
-    stems = {s.rel: s.stem for s in result.sources}
-    for rel, line, slug, label, _row_id in result.labels:
-        kind = v2.parse_label(label)
-        by = kind[1] if kind[0] == "superseded" else None
-        matches = [(r, sc) for r, sc in rows.values()
-                   if r.get("subject") == slug and r.get("by") == by and r.get("state") == "applied"
-                   and r.get("outcome") == kind[0] and r.get("source") == {"file": rel, "line": line}]
-        scope = truth.get(stems[rel]) or next(s.scope for s in result.sources if s.rel == rel)
-        if len(matches) != 1 or matches[0][1] != scope:
-            result.error(f"{rel}:{line}: the label of {slug} has no single applied row in its file's queue")
-
 
 # ------------------------------------------------------------------------------------------------ report
 
@@ -821,11 +696,7 @@ def _write_report(result, out):
         for i in sorted(source.claims):
             c = source.claims[i]
             counts[c.category] += 1
-            entry = {"line": i + 1, "category": c.category, "target": c.target, "detail": c.detail,
-                     "hash": fmt.text_hash(source.lines[i])}  # for writing seeds; never the text itself
-            if c.dropped:
-                entry["dropped"] = c.dropped
-            lines.append(entry)
+            lines.append({"line": i + 1, "category": c.category, "target": c.target, "detail": c.detail})
         files[source.rel] = {"scope": source.scope, "counts": counts, "lines": lines}
     data = {
         "mode": result.mode,
@@ -838,11 +709,8 @@ def _write_report(result, out):
         "export": {"diary_entries_used": result.export_used, "not_migrated": result.export_skipped},
         "not_migrated": result.not_migrated,
         "state_date_from": result.state_date_from,
-        "labels": [{"file": f, "line": n, "id": slug, "label": label, "row": row} for f, n, slug, label, row in result.labels],
-        "seeds": [{"file": f, "line": n, "row": row, "result": how} for f, n, row, how in result.seeds],
-        "queue": [{"id": r["id"], "scope": r["_scope"], "found_by": r["found_by"], "state": r["state"]}
-                  for r in result.rows],
-        "status_words_dropped": result.status_words_dropped,
+        "labels": [{"file": f, "line": n, "id": slug} for f, n, slug in result.labels],
+        "queue": [{"id": r["id"], "scope": r["_scope"], "found_by": r["found_by"]} for r in result.rows],
     }
     fmt.write_text(os.path.join(out, REPORT_JSON), fmt.dumps(data) + "\n")
     fmt.write_text(os.path.join(out, REPORT_MD), _report_md(result, files))
@@ -851,7 +719,7 @@ def _write_report(result, out):
 def _report_md(result, files):
     out = ["# Migration report", "",
            f"- **Mode:** {result.mode or 'unsupported'}",
-           f"- **Result:** " + ("all checks passed; the tree is written" if not result.errors and result.written
+           "- **Result:** " + ("all checks passed; the tree is written" if not result.errors and result.written
                                  else "**failed**; " + ("the tree is written but failed verification"
                                                         if result.written else "nothing was written")),
            f"- **State record date:** from {result.state_date_from or 'n/a'}", ""]
@@ -864,27 +732,17 @@ def _report_md(result, files):
         kinds[(r.meta["kind"], r.scope)] = kinds.get((r.meta["kind"], r.scope), 0) + 1
     out += ["", "## Records", "", "| Kind | Scope | Count |", "|---|---|---|"]
     out += [f"| {k} | {s} | {n} |" for (k, s), n in sorted(kinds.items())]
-    by_state = {}
-    for r in result.rows:
-        key = (r["_scope"], r["found_by"], r["state"])
-        by_state[key] = by_state.get(key, 0) + 1
-    out += ["", "## Override queue", "",
-            f"- **2.0 labels converted into front matter:** {len(result.labels)}, each with an applied row.",
-            f"- **Seeds:** {sum(1 for x in result.seeds if x[3] == 'created')} became open rows; "
-            f"{sum(1 for x in result.seeds if x[3] == 'covered')} were already covered by a row.",
-            f"- **Status words dropped from Index lines:** {result.status_words_dropped}.", ""]
-    if by_state:
-        out += ["| Queue | Found by | State | Rows |", "|---|---|---|---|"]
-        out += [f"| {sc} | {fb} | {st} | {n} |" for (sc, fb, st), n in sorted(by_state.items())]
+    out += ["", "## Overrides", "",
+            f"- **2.0 labels converted into front matter:** {len(result.labels)}.",
+            f"- **Seeds that became open rows:** {len(result.rows)}."
+            + ("" if result.rows else " If this install has known overrides, list them before the cut-over.")]
     out += ["", "## Not migrated", "",
             "- **Auto-memory** and **hand-written `CLAUDE.md` text** are left unchanged (design §4.7).",
             "- **Other files in the diary directory:** " + (", ".join(f"`{n}`" for n in result.not_migrated) or "none"),
-            f"- **Export rows that aren't diary entries:** "
+            "- **Export rows that aren't diary entries:** "
             + (", ".join(f"{k}: {v}" for k, v in sorted(result.export_skipped.items())) or "none")]
     for title, items in (("Errors", result.errors), ("Warnings", result.warnings)):
         if items:
             out += ["", f"## {title}", ""] + [f"- {m}" for m in items]
-    out += ["", "Per-line detail is in `migration-report.json`: line numbers, targets and line hashes, never text. A hash "
-            "of a short line can be confirmed by guessing, so in Hybrid and Private mode treat this report as local "
-            "content and don't commit it.", ""]
+    out += ["", "Per-line detail is in `migration-report.json`: line numbers and targets, never text.", ""]
     return "\n".join(out)

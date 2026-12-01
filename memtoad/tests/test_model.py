@@ -3,8 +3,6 @@ import unittest
 import memtoad_testkit as kit
 from memtoad import model
 
-HASH = "sha256:" + "0" * 64
-
 
 class Records(unittest.TestCase):
     def ok(self, meta):
@@ -72,10 +70,9 @@ class Rows(unittest.TestCase):
         self.ok(kit.row("q-0002", "a", None, "quote", found_by="owner"))
         self.ok(kit.row("q-0003", None, "b", "quote", suspects=["a", "c"]))
         self.ok(kit.row("q-0004", "a", None, "quote", found_by="compaction",
-                        source={"file": "diary/session_context.md", "line": 12}))
+                        source="diary/session_context.md"))
         self.ok(kit.row("q-0005", "a", "b", "quote", state="applied", outcome="restated", opened_at="1525792"))
-        self.ok(kit.row("q-0006", "a", "b", "quote", state="dismissed", reason="not an override",
-                        hashes={"a": HASH, "b": HASH}))
+        self.ok(kit.row("q-0006", "a", "b", "quote", state="dismissed", reason="not an override"))
         self.ok(kit.row("q-12345", "a", "b", "quote"))
 
     def test_subject_null_is_only_an_unresolved_capture(self):
@@ -86,21 +83,13 @@ class Rows(unittest.TestCase):
 
     def test_migration_provenance(self):
         self.bad(kit.row("q-0001", "a", None, "q", found_by="migration"), "needs source")
-        self.bad(kit.row("q-0001", "a", None, "q", found_by="migration", source={"file": "f", "line": True}),
-                 "needs source")
-        self.bad(kit.row("q-0001", "a", None, "q", found_by="migration", source={"file": "f", "line": 0}),
-                 "needs source")
-        self.bad(kit.row("q-0001", "a", "b", "q", source={"file": "f", "line": 1}), "source is only for")
+        self.bad(kit.row("q-0001", "a", None, "q", found_by="migration", source=" "), "needs source")
+        self.bad(kit.row("q-0001", "a", "b", "q", source="f"), "source is only for")
 
     def test_states(self):
         self.bad(kit.row("q-0001", "a", "b", "q", state="applied"), "needs an outcome")
         self.bad(kit.row("q-0001", "a", "b", "q", outcome="retired"), "only an applied row")
-        self.bad(kit.row("q-0001", "a", "b", "q", state="dismissed", hashes={"a": HASH, "b": HASH}),
-                 "needs a reason")
-        self.bad(kit.row("q-0001", "a", "b", "q", state="dismissed", reason="r", hashes={"a": HASH}),
-                 "every record it names")
-        self.bad(kit.row("q-0001", None, "b", "q", suspects=["c"], state="dismissed", reason="r",
-                         hashes={"b": HASH}), "every record it names")
+        self.bad(kit.row("q-0001", "a", "b", "q", state="dismissed"), "needs a reason")
         self.bad(kit.row("q-0001", "a", "b", "q", state="closed"), "invalid state")
 
     def test_fields(self):
@@ -109,7 +98,7 @@ class Rows(unittest.TestCase):
         self.bad(kit.row("q-0001", "a", "b", "q", found_by="grep"), "invalid found_by")
         self.bad(kit.row("q-0001", "a", "b", "   "), "evidence must be quoted text")
         self.bad(kit.row("q-0001", "a", "b", "q", opened_at="HEAD"), "opened_at")
-        self.bad(kit.row("q-0001", "a", "b", "q", hashes={"a": "md5:00"}), "hashes must map")
+        self.bad(kit.row("q-0001", "a", "b", "q", hashes={}), "unknown field 'hashes'")
         self.bad(dict(kit.row("q-0001", "a", "b", "q"), extra=1), "unknown field 'extra'")
         self.bad({"id": "q-0001"}, "missing required field 'evidence'")
 

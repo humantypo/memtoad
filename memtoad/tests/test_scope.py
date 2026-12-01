@@ -5,6 +5,8 @@ of local file and looks for it in every tracked output. `TRACKED_PRODUCERS` list
 output; a command that becomes real must be added there, and a test fails until it is.
 """
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -231,6 +233,16 @@ class RealGitFailures(RepoCase):
             migrate.run(self.diary, out, date=DATE)
         self.assertFalse(os.path.exists(out))
 
+    def test_check_in_a_broken_repository(self):
+        self.hybrid()
+        fmt.write_text(os.path.join(self.top, ".git", "config"), "[core\nnot a config\n")
+        self.assert_error("scope can't be verified")
+
+    def test_check_in_a_repository_git_no_longer_recognises(self):
+        self.hybrid()
+        os.remove(os.path.join(self.top, ".git", "HEAD"))  # git now says "not a git repository"
+        self.assert_error("scope can't be verified")
+
     def test_a_path_git_refuses_is_an_error(self):
         with self.assertRaises(gitscope.GitError):
             gitscope.ignored(["../outside"], self.top)
@@ -263,11 +275,10 @@ class Placement(RepoCase):
         self.write_record(*state(), root="records")
         for name in ("misses.md", "session_context.md"):
             fmt.write_text(os.path.join(self.root("records"), name), "x\n")
-        fmt.write_text(os.path.join(self.root("local"), "reviews.json"), "[]\n")
         report = check.run(self.diary)
         paths = sorted(os.path.relpath(p.path, self.diary) for p in report.errors if "belongs in" in p.message)
         self.assertEqual(paths, sorted([
-            os.path.join("local", "lessons", "stray.md"), os.path.join("local", "reviews.json"),
+            os.path.join("local", "lessons", "stray.md"),
             os.path.join("records", "misses.md"), os.path.join("records", "session_context.md"),
             os.path.join("records", "state.md")]))
 
@@ -316,10 +327,16 @@ class Relations(RepoCase):
                                   outcome="retired")])
         self.assert_error("quotes local text")
 
+    def test_an_owners_words_in_a_tracked_row_may_not_be_local_text(self):
+        self.hybrid()
+        self.add(state("private words\n"), root="local")
+        self.write_queue([kit.row("q-0001", "rule-a", None, "private words", found_by="owner")])
+        self.assert_error("quotes local text")
+
     def test_a_tracked_migration_row_from_the_local_file_is_an_error(self):
         self.hybrid()
         self.write_queue([kit.row("q-0001", "rule-a", None, "a flag", found_by="compaction",
-                                  source={"file": "diary/session_context.md", "line": 3})])
+                                  source="diary/session_context.md")])
         self.assert_error("comes from a local 2.0 file")
 
 
@@ -353,12 +370,13 @@ def migrated_tree(case):
     path = os.path.join(case.diary, "session_context.md")
     lines = case.read(path).split("\n")
     lines = [l if not l or l.startswith(("#", "*Last")) else f"{l} SENTINEL-src-{i}" for i, l in enumerate(lines)]
-    flag = next(i for i, l in enumerate(lines) if "Possible supersession" in l)
+    flag = next(l for l in lines if "Possible supersession" in l)
     fmt.write_text(path, "\n".join(lines))
     seeds = os.path.join(case.tmp, "seeds.json")
-    fmt.write_text(seeds, fmt.dumps([{"file": "diary/session_context.md", "line": flag + 1,
-                                      "line_hash": fmt.text_hash(lines[flag]), "found_by": "compaction",
-                                      "subject": "cache-is-per-endpoint", "by": None}]))
+    fmt.write_text(seeds, fmt.dumps([{"file": "diary/session_context.md", "quote": flag, "found_by": "compaction",
+                                      "subject": "cache-is-per-endpoint"},
+                                     {"file": "diary/architectural_decisions.md", "quote": "An odd trailing line",
+                                      "found_by": "migration", "subject": "cache-is-per-endpoint"}]))
     out = os.path.join(case.tmp, "out")
     result = migrate.run(case.diary, out, date=DATE, seeds_path=seeds)
     case.assertEqual(result.errors, [])
@@ -370,64 +388,41 @@ def migrated_tree(case):
     return out
 
 
-def reopened_queues(case):
-    """check rewrites both queues of a Hybrid diary whose local files are full of sentinels."""
+def hybrid_diary(case):
+    """A Hybrid diary with sentinels in every kind of local file."""
     case.ignore(HYBRID)
-    for name in ("rule-a", "rule-b"):
+    for name in ("rule-a", "rule-b", "rule-c"):
         case.add(kit.decision(name, f"{name} holds.\n"))
-    stale = {"rule-a": fmt.text_hash("old text"), "rule-b": fmt.text_hash("rule-b holds.\n")}
-    case.write_queue([kit.row("q-0001", "rule-a", "rule-b", "rule-b holds.", state="dismissed", reason="r",
-                              hashes=stale)])
-    case.add(state("SENTINEL-state\n"), root="local")
+    case.add(({"id": "why", "kind": "purpose", "date": DATE}, "Why.\n"))
+    case.add(state("## Current State\n\nSENTINEL-paragraph\n"), root="local")
     case.write_record({"id": "session_context", "kind": "carried", "date": DATE,
                        "source": "diary/session_context.md"}, "SENTINEL-carried\n", root="local")
-    for name in ("misses.md", "session_context.md", ".render-manifest.json"):
-        fmt.write_text(os.path.join(case.root("local"), name), f"SENTINEL-{name}\n")
-    case.write_queue([kit.row("q-0002", "rule-a", None, "SENTINEL-state", found_by="owner", state="dismissed",
-                              reason="SENTINEL-reason", hashes={"rule-a": fmt.text_hash("old text")})], root="local")
-    report = check.run(case.diary)
-    case.assertEqual(report.errors, [], messages(report))
-    case.assertEqual(len(report.reopened), 2)
+    fmt.write_text(os.path.join(case.root("local"), "misses.md"), "SENTINEL-miss\n")
+    case.write_queue([kit.row("q-0001", "rule-c", None, "rule-c holds.", found_by="owner")])
+    case.write_queue([kit.row(f"q-000{n}", subject, by, "SENTINEL-paragraph", found_by="owner")
+                      for n, subject, by in ((2, "rule-a", "rule-b"), (3, "rule-b", None), (4, "rule-c", "rule-b"))],
+                     root="local")
+    case.assertEqual(check.run(case.diary).diary.problems, [])
     return case.diary
 
 
 def rendered_diary(case):
-    """render a Hybrid diary whose local files are full of sentinels, with a status block in a tracked CLAUDE.md."""
     from memtoad import render
-    reopened_queues(case)
-    os.remove(os.path.join(case.root("local"), ".render-manifest.json"))
-    os.remove(os.path.join(case.root("local"), "session_context.md"))
-    case.add(state("## Current State\n\nSENTINEL-paragraph\n"), root="local")
-    case.write_queue([kit.row("q-0002", "rule-a", None, "SENTINEL-paragraph", found_by="owner")], root="local")
-    case.add(({"id": "why", "kind": "purpose", "date": DATE}, "Why.\n"))
-    fmt.write_text(os.path.join(case.top, "CLAUDE.md"),
-                   "<!-- memtoad:status:start -->\n<!-- memtoad:status:end -->\n")
+    hybrid_diary(case)
     result = render.run(case.diary)
     case.assertEqual((result.errors, result.conflicts), ([], []))
     case.assertIn("SENTINEL-paragraph", case.read(os.path.join(case.root("local"), "session_context.md")))
     names = git(case.top, "ls-files", "-co", "--exclude-standard").split()
-    for name in ("CLAUDE.md", "diary/architectural_decisions.md", "diary/records/.render-manifest.json"):
+    for name in ("diary/architectural_decisions.md", "diary/records/.render-manifest.json"):
         case.assertIn(name, names)
     case.assertNotIn("session_context", case.read(os.path.join(case.root("records"), ".render-manifest.json")))
     return case.diary
 
 
 def worked_queues(case):
-    """Apply and dismiss the local rows of a Hybrid diary whose local files are full of sentinels."""
+    """Settle the rows of both queues."""
     from memtoad import queue
-    case.ignore(HYBRID)
-    for name in ("rule-a", "rule-b", "rule-c"):
-        case.add(kit.decision(name, f"{name} holds.\n"))
-    case.add(state("SENTINEL-state and more words seen in private\n"), root="local")
-    case.write_queue([kit.row("q-0001", "rule-c", None, "rule-c holds.", found_by="owner")])
-    case.write_queue([
-        kit.row("q-0002", "rule-a", "rule-b", "SENTINEL-state", found_by="owner", reason="SENTINEL-old reason"),
-        kit.row("q-0003", "rule-b", None, "SENTINEL-state", found_by="owner"),
-        kit.row("q-0004", "rule-c", "rule-b", "SENTINEL-state", found_by="owner")], root="local")
-    wrapped = "gone, since SENTINEL-state and more words seen in private notes"
-    for action, row_id, kw in ((queue.retire, "q-0003", {"date": DATE}), (queue.dismiss, "q-0001", {})):
-        with case.assertRaises(queue.QueueError):
-            action(case.diary, row_id, reason=wrapped, **kw)
+    hybrid_diary(case)
     queue.supersede(case.diary, "q-0002")
     queue.dismiss(case.diary, "q-0004", reason="SENTINEL-reason")
     queue.retire(case.diary, "q-0003", date=DATE, reason="an owner's reason")
@@ -435,22 +430,11 @@ def worked_queues(case):
     return case.diary
 
 
-def settled_objective(case):
-    from memtoad import queue
-    reopened_queues(case)
-    case.add(({"id": "ship", "kind": "objective", "date": DATE, "status": "planned",
-               "proposed_status": {"to": "done", "date": DATE}}, "Ship.\n"))
-    queue.confirm(case.diary, "ship")
-    return case.diary
-
-
 # Everything that writes tracked output: command -> (producer, live). Each producer takes a RepoCase and returns a tree
 # holding records/ and local/. A live producer writes into the diary, so git says what is tracked; migrate's output is
 # a scratch tree, where records/ is.
-TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "check": (reopened_queues, True),
-                     "render": (rendered_diary, True), "queue": (worked_queues, True),
-                     "objective": (settled_objective, True)}
-READ_ONLY = ()  # commands that write nothing at all
+TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "render": (rendered_diary, True), "queue": (worked_queues, True)}
+READ_ONLY = ("check",)  # commands that write nothing at all
 
 
 class Sentinels(RepoCase):
@@ -467,22 +451,24 @@ class Sentinels(RepoCase):
     def test_migrate(self):
         self.assert_separated("migrate")
 
-    def test_check(self):
-        self.assert_separated("check")
-
     def test_render(self):
         self.assert_separated("render")
 
     def test_queue(self):
         self.assert_separated("queue")
 
-    def test_objective(self):
-        self.assert_separated("objective")
-
     def test_the_live_oracle_sees_a_leak_outside_records(self):
-        reopened_queues(self)
+        hybrid_diary(self)
         fmt.write_text(os.path.join(self.top, "CLAUDE.md"), "SENTINEL in a status block\n")
         self.assertIn("SENTINEL", "".join(committable_text(self.top).values()))
+
+    def test_read_only_commands_write_nothing(self):
+        hybrid_diary(self)
+        before = tree_text(self.diary)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["check", "--diary", self.diary])
+            cli.main(["queue", "list", "--diary", self.diary])
+        self.assertEqual(tree_text(self.diary), before)
 
     def test_every_command_is_classified(self):
         for name in cli.commands():
@@ -507,13 +493,11 @@ class MigrateFailsClosed(RepoCase):
         shutil.copytree(src, self.diary, dirs_exist_ok=True)
         fmt.write_text(os.path.join(self.top, ".git", "config"), "[core\nnot a config\n")
         with self.assertRaises(migrate.MigrateError):
-            migrate.run(self.diary, os.path.join(self.tmp, "out"), date=DATE, tracking="shared")
+            migrate.run(self.diary, os.path.join(self.tmp, "out"), date=DATE)
 
 
 class CliNote(RepoCase):
     def test_the_cli_says_whether_scope_was_verified(self):
-        import contextlib
-        import io
         self.add(kit.decision("a"))
         for argv, expected in (([], "verified with git"), (["--no-git"], "not verified")):
             out = io.StringIO()

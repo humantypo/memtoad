@@ -17,7 +17,7 @@ QUEUE_FILE = "queue.json"
 
 # Everything else a root may hold besides state.md and the record subdirectories (§4.4, §4.6, §4.9, §4.11).
 # Anything not listed is reported, so a misnamed file or directory can't silently drop out of the records.
-OTHER_FILES = (QUEUE_FILE, "reviews.json", ".render-manifest.json", "misses.md", "session_context.md")
+OTHER_FILES = (QUEUE_FILE, ".render-manifest.json", "misses.md", "session_context.md")
 
 MODES = {
     ("tracked",): "shared",
@@ -43,10 +43,6 @@ class Record:
     root: Root
     subdir: str  # "decisions", "lessons", "goals", "carried", or "" for state.md
 
-    @property
-    def text_hash(self) -> str:
-        return fmt.text_hash(self.body)
-
     def searchable_text(self) -> str:
         """The text evidence may quote: the body, plus the Index line and digest."""
         parts = [self.body]
@@ -62,7 +58,6 @@ class Queue:
     path: str
     root: Root
     rows: list
-    raw: str
 
 
 @dataclass
@@ -124,12 +119,10 @@ def _load_record(diary: Diary, root: Root, subdir: str, path: str):
     with open(path, "rb") as fh:
         data = fh.read()
     try:
-        meta, front, body = fmt.parse_record_raw(data)
+        meta, body = fmt.parse_record(data)
     except fmt.FormatError as exc:
         diary.error(path, str(exc))
         return None
-    if not fmt.is_canonical_front(meta, front):
-        diary.warning(path, "front matter not in canonical form (sorted keys, two-space indent)")
     problems = model.validate_record(meta)
     for message in problems:
         diary.error(path, message)
@@ -156,15 +149,14 @@ def _load_queue(diary: Diary, root: Root):
     with open(path, "rb") as fh:
         data = fh.read()
     try:
-        raw = fmt.decode(data)
-        rows = fmt.loads(raw)
+        rows = fmt.loads(fmt.decode(data))
     except fmt.FormatError as exc:
         diary.error(path, str(exc))
         return None
     if not isinstance(rows, list):
         diary.error(path, "a queue file must be a JSON list of rows")
         return None
-    return Queue(path, root, rows, raw)
+    return Queue(path, root, rows)
 
 
 def load(diary_path: str) -> Diary:

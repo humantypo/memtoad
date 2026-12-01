@@ -1,6 +1,6 @@
 # Memtoad 3.0 — design
 
-Status: **design, revision 5, agreed for building stage 3.0a.**
+Status: **design, revision 6, agreed for building stage 3.0a.**
 
 This design came out of real use of memtoad 2.0.1 in two long-running projects, written about here only as installs.
 **Install A** is the first and largest. **Install B** was forked from it, with enhanced memory turned on. It was
@@ -12,6 +12,10 @@ migration that provably loses nothing. Those changes were worked out as six impl
 [memtoad-3.0-leanings.md](memtoad-3.0-leanings.md) and reviewed in two more cross-model runs. The runs are kept in
 `docs/mom/`.
 
+Revision 6 cuts it back, after a complexity review at the halfway point
+([memtoad-3.0-complexity-review.md](memtoad-3.0-complexity-review.md)). **A mechanism needs a failure that happened or a
+requirement of the owner's.**
+
 **How the design got here, what was rejected and why, and the lessons from the reviews are in
 [memtoad-3.0-design-history.md](memtoad-3.0-design-history.md). Read it before changing this design.** It explains
 several choices that would otherwise look arbitrary, and it records alternatives that were tried on paper and
@@ -22,7 +26,7 @@ dropped.
 **3.0a** is the smallest thing that attacks the failure:
 
 - Markdown records as the source of truth, with strict JSON front matter;
-- a small standard-library tool that checks, renders, packs and migrates (§4.10);
+- a small standard-library tool (§4.10);
 - the capture question;
 - a **tracked override queue**, shown first at startup and in the review pack;
 - the review pack;
@@ -91,23 +95,15 @@ Install A's store is about 33 MB. The survey counted entries by pointer and didn
 
 **Promised:**
 
-- **No known override can disappear.** Every known override is represented by **exactly one open row** in a queue,
-  whether it came from:
-  - migration: 2.0 labels, prose partial overrides, and compaction flags;
-  - capture, settled or not;
-  - a conflict found in review;
-  - the owner.
-
-  The row lives in the queue of the scope where the override was first found. Which queues exist depends on the
-  tracking mode (§4.11). Later evidence with the same key doesn't create a separate override. An open row is shown
-  first at every startup, and in every review pack that includes its queue (§4.6), until it is applied or dismissed.
-  No row is ever deleted.
-- **Nothing is lost in migration.** Every non-blank line of every 2.0 diary file is accounted for: carried into a
-  record, converted with its mapping listed, or kept verbatim as unmapped text (§4.8).
-- **One portable source.** The records are plain Markdown in the repo. Every view, the `CLAUDE.md` and `AGENTS.md`
-  status blocks and the review pack are rendered from them, so Claude and a reviewer from another lab read the same
-  shared memory. That holds fully in Shared mode. In Hybrid it covers the tracked records only. In Private everything
-  is local, and there is no pinned pack.
+- **No known override can disappear.** Every known override is settled in the records, dismissed with the owner's
+  reason, or an **open row** in the queue. It may be known from the owner's list at migration, from capture, from a
+  review, or from the owner. An open row is shown first at every startup, and in every review pack, until it is settled
+  or dismissed. No row is ever deleted.
+- **Nothing is lost in migration.** The original 2.0 files are kept verbatim until the owner retires them: that is the
+  guarantee. Every non-blank line is also accounted for in the migrated records (§4.8).
+- **One portable source.** The records are plain Markdown in the repo, and the views and the review pack are made from
+  them, so Claude and a reviewer from another lab read the same memory. In Hybrid that covers the tracked records. In
+  Private everything is local.
 
 **Not promised:**
 
@@ -116,6 +112,9 @@ Install A's store is about 33 MB. The survey counted entries by pointer and didn
 - Auto-memory and hand-written `CLAUDE.md` text still load by themselves and can contradict the records within a
   session. 3.0a states precedence ("the diary wins", §4.7) and **tests it in the pilot**: every time Claude acts on
   them against the diary, it goes in the miss log. If that happens, the auto-memory audit in 3.0b is triggered.
+- **A dismissal stays dismissed.** Nothing reopens it by itself. Capture asks about records a session changed, and anyone
+  can raise the override again as a new row. An edit made outside a session, and not noticed, isn't asked about.
+- **That a list shown every time leads to settlement is the pilot's hypothesis,** not a result (§5.1).
 - **In Hybrid, tracked record text is protected only by a writing rule** (§4.11). Nothing stops a fact from a private
   session being paraphrased into a tracked decision. 2.0 Hybrid has the same exposure.
 
@@ -177,18 +176,13 @@ default (`null`, or `[]` for `supersedes`). A field that isn't allowed for the k
 - Everything after that line is the body, kept byte for byte, with no whitespace or final-newline normalisation.
 - Files are UTF-8 with `\n` line endings. A byte-order mark or a `\r` in the front matter is an error.
 - Duplicate keys, `NaN` and `Infinity` are rejected.
-- Files are written with sorted keys, two-space indentation and non-ASCII kept as is. **Canonical form is a
-  formatting rule only:** the fields as written, so a field left at its default may be omitted. `check` warns on a
-  file that isn't canonical.
+- Files are written with sorted keys, two-space indentation and non-ASCII kept as is. A hand edit may format otherwise.
 - Files are written atomically (a temporary file, then a rename), so a crash can never truncate a queue.
-
-**A record's text hash** is `sha256:` plus the hex SHA-256 of its body's UTF-8 bytes. Front matter isn't part of it, so
-a change of level, a new `supersedes` or a retirement doesn't count as a change of text (§4.2).
 
 `misses.md` is a plain log, not a record (§4.9).
 
 **Nothing under a root is skipped silently.** A root holds `state.md`, the four record directories with `<id>.md`
-files directly inside them, and the known files `queue.json`, `reviews.json`, `.render-manifest.json`, `misses.md`
+files directly inside them, and the known files `queue.json`, `.render-manifest.json`, `misses.md`
 and `session_context.md`. `check` warns on anything else, so a misnamed file or directory can't drop out of the
 records unnoticed.
 
@@ -207,8 +201,7 @@ records unnoticed.
   3.0a depends on it.
 
 ### 4.2 The override queue
-Each scope has its own `queue.json`, present only in the modes that need one (§4.11). The file holds one row per
-possible override:
+Each scope has its own `queue.json`, present only in the modes that need one (§4.11). It holds one row per finding:
 
 ```
 {
@@ -218,228 +211,111 @@ possible override:
   "suspects": [],
   "found_by": "compaction",
   "evidence": "quoted text that shows the override",
-  "source": {"file": "diary/session_context.md", "line": 41},
+  "source": "diary/session_context.md",
   "opened_at": "<commit sha>",
   "state": "open",
   "outcome": null,
-  "reason": null,
-  "hashes": {}
+  "reason": null
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `id` | Stable row id, assigned in order, never reused. |
+| `id` | Assigned in order, never reused, unique across every queue the mode has. |
 | `subject` | The record that may no longer hold as written. `null` only for an unresolved capture. |
 | `by` | The record that overrides it; `null` when there is none yet. |
 | `suspects` | Only when `subject` is `null`: candidate ids for the subject. |
 | `found_by` | `compaction`, `capture`, `migration`, `conflict`, `review` or `owner`. |
-| `evidence` | Quoted text that shows the override (see the evidence rule below). |
-| `source` | Migration rows only: the 2.0 file and line the evidence was quoted from. |
+| `evidence` | Required: what shows the override. |
+| `source` | Migration rows (`compaction`, `migration`) only: the 2.0 file the evidence was quoted from. |
 | `opened_at` | HEAD when the row was written: "known since after this commit". |
 | `state` | `open`, `applied` or `dismissed`. |
 | `outcome` | When applied: `superseded`, `retired` or `restated`. |
 | `reason` | Required to dismiss. |
-| `hashes` | The named records' text hashes, set when applied or dismissed. |
 
-- **The subject is the record that may no longer hold; the successor may not exist yet.** That covers:
-  - a retirement with no newer record (`by: null`);
-  - a migration row whose restating record hasn't been written yet (`by: null`).
-- **An unresolved capture is the one case with no subject.** When a new record seems to override something but
-  capture can't say what, the row has `subject: null`, `by: <the new record>`, and `suspects` listing candidate ids.
-  It is resolved in one of two ways:
-  - the owner names the subject, after which it is an ordinary row;
-  - the owner dismisses it.
-- **One open row per override, across every queue the mode has.** The key is (subject, by), or `by` alone for a
-  `subject: null` row, so the two never collide with a retirement row. The key is unique across every queue the mode
-  has, and every producer checks all of them before adding a row, whatever found it. So a dismissed override can't
-  come back as a different kind of item, and in Hybrid an override is never shown twice. A row stays in the queue
-  where it was first written: moving it could carry local evidence into a tracked file.
-- **The evidence rule.** Evidence quotes text from the row's own scope, never session or conversation text.
-  `memtoad check` verifies that each `evidence` string occurs verbatim in a record of the same scope as the queue
-  holding the row. **The one exception is migration rows** (`found_by: migration` or `compaction`):
-  - they quote the 2.0 text that produced them and record its `source`, which must be a file of the same scope;
-  - `migrate` verifies the quote against the original;
-  - `check` then accepts it on its provenance, because the originals may later be retired.
-
-  So a tracked row never quotes local text.
-- **`opened_at`** is HEAD at the moment the row was written, before the commit that will contain it. It records
-  "known since after this commit", including for work not yet committed.
-- **Rows are never deleted.** Applied and dismissed rows stay as history.
-- **A dismissed row reopens** when any named record's text hash changes, because the dismissal was a judgement about
-  those texts.
-  - The named records are `subject` and `by`, or `by` and `suspects` for an unresolved capture.
-  - `memtoad check` compares the hashes recorded at dismissal with the current ones, and sets a changed row back to
-    `open`.
-  - It keeps `reason` and `hashes` as history, so an open row with a `reason` is a reopened one.
-  - `check` rewrites a queue file only when it reopens a row. It writes the rows sorted by number.
-  - Rows that should reopen are always reported. They are written only when the diary has no errors, so `check`
-    never rewrites a queue in a diary it can't fully read.
-- **Row ids are unique across every queue the mode has.** The next id is the highest number in any queue plus one.
-- **The evidence rule is checked strictly on open rows.** On an applied or dismissed row, evidence the records no
-  longer contain is a warning, because a later edit to a record can't be allowed to break settled history.
-- **Applying a row has three outcomes:**
-  - **retire** the subject (one step);
-  - **supersede** it with an existing record (one step);
-  - **restate** it: Claude drafts a new record with the complete current rule, the owner approves it, and it
-    supersedes the subject.
-
-  Restating is two steps by nature: it is writing. Startup offers "draft the restatement now" so it isn't left for
-  later. A successor must be in force. When it isn't the record the row was found with, the row's `reason` keeps that
-  one. Every action works on open rows only, and refuses a key that another row has, in any state.
-- **A reason that would go into a tracked record or row is refused when it, or any five words of it in a row, is found
-  only in local records** (§4.11). That is a backstop: a paraphrase passes, as with any tracked text in Hybrid, so the
-  writing rule still applies.
-- **An unresolved capture row (`subject: null`) offers its own actions:**
-  - **name the subject**: pick one of `suspects` or give an id. The row becomes ordinary and offers the three
-    outcomes above;
-  - **dismiss**, with a reason.
-
-  Naming comes first, so dismissal isn't the only easy path.
-- **Where it is shown:** open rows from every queue the mode has are listed first at startup, before the views, each
-  with its available actions. **Startup is the one place rows are worked.** They also appear in review packs (§4.6).
-- **Compaction flags and prose overrides the owner verifies become rows in the queue of their source file's scope**
-  (§4.8, the seeds file), Hybrid included. A seed whose key already has a row, in any state and in any queue, gets no
-  row; the migration report maps it to the existing one.
+- **Every finding is its own row,** in the queue of its own scope, with its own evidence. Two findings about one override
+  are two rows, grouped by subject at startup: shown twice is a nuisance, suppressed is a loss. Settling or dismissing
+  one leaves the others. An exact repeat of an open row isn't added.
+- **Evidence** quotes a record of the queue's own scope, and `check` verifies it: an error on an open row, a warning on a
+  settled one. Two kinds are excepted: a migration row quotes its 2.0 `source`, and an `owner` row holds the owner's own
+  words. **A tracked row never quotes text that only local records hold,** whoever found it.
+- **Rows are never deleted.** Settled rows stay. A dismissed row stays dismissed.
+- **Settling a row has three outcomes:** **retire** the subject, **supersede** it with an existing record, or **restate**
+  it: Claude drafts a new record with the complete current rule, the owner approves it, and it supersedes the subject. A
+  successor must be in force; when it isn't the record the row was found with, the row's `reason` names that one.
+- **An unresolved capture** (`subject: null`, `by` set, `suspects` listing candidates) offers **naming the subject**
+  first, then dismissing.
+- **Where it is shown:** open rows come first at startup, each with its actions. **Startup is the one place rows are
+  worked.** They also appear in review packs (§4.6).
 
 ### 4.3 Capture
-For every new entry, session-historian asks: "does this replace, retire or narrow an existing entry?"
+session-historian asks, for every new record and every record the session changed (its text, `supersedes` or `retired`):
+"does this replace, retire or narrow an existing entry?"
 
-Each answer has its own procedure, and each also writes an `applied` queue row (`found_by: capture`) as history:
+- **replace:** the new record supersedes the old one.
+- **narrow:** the new record restates the **complete** current rule, including what still holds, and supersedes the old
+  one.
+- **retire:** the old record gets `retired: {date, reason}`.
+- **unsure:** an open row, at once. If it can't tell which entry is affected, `subject` is null and `suspects` lists the
+  candidates.
 
-- **replace:** the new record supersedes the old one (`supersedes: [<old id>]`). It already states the current rule.
-- **narrow:** the new record restates the **complete** current rule, including what still holds, and supersedes the
-  old one.
-- **retire:** the old record gets `retired: {date, reason}`. No new record is needed; the new entry, if any, is
-  unrelated.
+A change settled on the spot is in the records and in git, and gets no row. An override the owner points out and doesn't
+settle at once is a row with `found_by: owner`.
 
-If capture is unsure, it opens an `open` row at once instead of deferring in prose. If it can't tell which entry is
-affected, that row has `subject: null` and `suspects` listing the candidates. So every known override is a row,
-whether it was settled at once or not.
-
-An override the owner points out during a session is recorded the same way, as a row with `found_by: owner`.
-
-It also asks: "did this session change any objective's status?" A yes is written as `proposed_status`.
-
-**There is no level question per record.** A new record is written as `detail` unless the owner, writing or approving
-it, says it is a principle. The owner can change any level at any time.
-
-**In Hybrid there is a writing rule:** a tracked record states the rule and its reason, not session work state
-(§4.11).
-
-session-historian **renders the views at the end of its run** (§4.4), so the session that recorded a change also sees
-it.
+It also asks: "did this session change any objective's status?" A yes is written as `proposed_status`. There is no level
+question: a new record is `detail` unless the owner says it is a principle. In Hybrid, a tracked record states the rule
+and its reason, not session work state (§4.11). It renders the views at the end (§4.4).
 
 ### 4.4 Renderer
-These are rendered from the records, deterministically (sorted, no clocks):
+Three views are rendered from the records, deterministically (sorted, no clocks), each starting "Generated from
+`diary/records/`; edit the records.", naming the root it reads:
 
-- `diary/session_context.md` (`diary/local/session_context.md` in Hybrid and Private): the state record, plus a
-  generated **objectives block** with confirmed status and any proposals.
-- `diary/architectural_decisions.md` and `diary/lessons_learned.md`:
-  - in-force principles with their text;
-  - a one-line Index, with record links, for every other in-force entry;
-  - "No longer in force": superseded and retired entries, as title plus successor or reason only;
-  - "Carried over from 2.0, not yet sorted": the `carried` records of the same scope, if any.
-- A status block in `CLAUDE.md`, and in `AGENTS.md` if the project has one, between
-  `<!-- memtoad:status:start/end -->` sentinels. It holds purpose, objectives and a one-paragraph current state. **In
-  Hybrid it holds purpose and objectives only,** because current state is local.
+- **`diary/architectural_decisions.md` and `diary/lessons_learned.md`:** in-force principles with their text; a one-line
+  Index, with record links, for every other in-force entry; "No longer in force", as title plus successor or reason;
+  and that 2.0 file's carried text until its record is retired.
+- **The session view,** `diary/session_context.md` (`diary/local/session_context.md` in Hybrid and Private): purpose,
+  objectives with status and proposals, non-goals, goals no longer in force, the state record, and its carried text. A
+  fresh Hybrid clone has no `local/` yet, so none is written there.
+- **Titles** come from `index`, else the body's first heading without 2.0's date or label, else the id. **Order:** newest
+  first, undated last, then by id.
 
-**Tracked outputs read only tracked records** (§4.11). In Private the status block would hold local text, so the
-renderer refuses to write it into a `CLAUDE.md` or `AGENTS.md` that git doesn't ignore.
+**Tracked outputs read only tracked records** (§4.11).
 
-Each view starts with "Generated from `diary/records/`; edit the records.", naming the root it reads.
+**When a view may be written.** A manifest per root, `.render-manifest.json`, holds the hash of each view as last
+rendered. The render is all or nothing:
 
-**What a view shows** (settled in build step 5):
+- A file that equals the fresh render is accepted. A file whose hash is in the manifest is overwritten. Line endings
+  don't count.
+- **A file with no manifest entry is never overwritten,** not even with `--take`, which is how the kept 2.0 originals
+  stay safe. A symbolic link is refused too.
+- Anything else is an edit. Nothing is written; the difference is shown; and the owner takes the fresh render
+  (`--take <path>`, the edit is lost) or aborts. To keep an edit, put it in the record.
 
-- **Titles** come from `index`, else the body's first heading, without 2.0's date or label parenthetical; else the id. An
-  Index line shows `index` as it is, or the title and date. A principle is shown verbatim, with a heading added only
-  when its body has none.
-- **Order:** newest first, undated last (as in 2.0), then by id.
-- **Carried text** appears once, in the view of the 2.0 file it came from, until its record is retired.
-- **The session view** holds the purpose, objectives, non-goals, goals no longer in force, and the state record. A fresh
-  Hybrid clone has no `local/` yet, so no session view is written there.
-- **The status block's current state** is the first paragraph under `## Current State`.
-
-**The manifest.** Every render writes a manifest, `.render-manifest.json`, **one per root**: a tracked one that lists
-only tracked outputs, and a local one. For each output it holds the hash of the whole text, of each entry's block, and
-of the text outside the blocks. Each entry sits between `<!-- rec:<id> -->` and `<!-- /rec:<id> -->`, or on one line
-that ends with `<!-- rec:<id> -->`.
-
-**When a file may be written:**
-
-- A file that already equals the fresh render is accepted, and the manifest records it.
-- **A file the renderer didn't produce, with no manifest entry, is never overwritten,** not even with `--take`. The
-  renderer stops and reports it instead, which is how the kept 2.0 originals stay safe until the cut-over decides where
-  they live (§4.8). A symbolic link at a view's path is refused too.
-- A file whose hash is in the manifest, **or in the last commit's manifest,** is overwritten. Comparing with the last
-  committed *file* would silently discard a hand edit that someone committed. Line endings don't count as an edit.
-- Anything else is an edit. The renderer writes **nothing at all**, shows the difference, and gives the owner **three
-  choices**:
-  - **take the fresh render** with `memtoad render --take <path>` (the edit is lost);
-  - **keep the edit:** offered only when the edit traces to one record. That means exactly one block's hash differs and
-    the text outside the blocks is unchanged, so a record that changed meanwhile doesn't blur the trace. Claude drafts
-    the record change, and the owner approves it. The next render then finds every block either as last rendered or as
-    freshly rendered, so overwriting loses nothing. Text that holds markers of its own can't be traced;
-  - **abort**, which is not rerunning.
-
-**The status block** is written only between sentinels that are whole lines outside a fenced block. Everything outside
-them stays byte for byte, and a file without sentinels is left alone: bootstrap adds them. A symlinked `AGENTS.md` or
-`CLAUDE.md` is written through, once, and never out of the project. A record whose text holds a sentinel stops the
-render. In Private, git must ignore the file the text really lands in.
-
-**It refuses to render when `check` has errors,** and when git would commit any local file it is about to write: `check`
-sees only files that exist. A scratch tree (`--no-git`) never touches a status block, because the project files beside
-it aren't its own, and `--no-git` is refused in a directory git doesn't ignore, where it would guess the mode.
-
-The renderer never waits indefinitely and never blocks a commit without offering those choices. Full three-way
-protection is a 3.0b feature.
+**It refuses** while `check` has errors, and when git would commit any local file it is about to write, because `check`
+sees only files that exist. `--no-git` is for scratch trees, and is refused in a directory git doesn't ignore.
 
 ### 4.5 Current state and objectives
 `state.md` holds the Arc, Current State and Most Recent Sessions; session-historian writes it each run. **In Shared,
 its history is git. In Hybrid and Private, `state.md` is local and keeps no history.** **Current State contains no
-objective progress claims:** progress lives only in the generated objectives block (§4.4). Current State is still free
+objective progress claims:** progress lives only in the generated objectives (§4.4). Current State is still free
 prose, so this is a **writing rule** in session-historian's instructions, not a schema guarantee. It removes the place
 where Install B's split arose (Open Items as a second, hand-kept progress list), but a breach is still possible. A
 breach is logged in the miss log (§4.9).
 
-Open status proposals are listed at startup under objectives until they are confirmed (which sets `status`) or
-rejected (which clears `proposed_status`). Goals are written or approved by the owner one by one, never inferred. Only
+Open status proposals are listed at startup until the owner confirms (set `status`) or rejects them; either way the
+record is edited and `proposed_status` cleared. Goals are written or approved by the owner one by one, never inferred. Only
 deferrals and non-goals carry a `revisit` date, which flags the entry at startup and never retires it.
 
 ### 4.6 The review pack
-`memtoad pack --at <commit> [--since <commit>]`:
-
-- **Pinned to a commit.** It is rendered from the tracked records as of `<commit>`, which must be a clean commit.
-  With `--worktree`, it is rendered from the working tree instead, local records included, and labelled with a content
-  hash. A worktree pack is written outside the repo (to stdout or a named path), never into a tracked location.
-- **Which queues it includes:** `--at` includes the tracked queue only. `--worktree` includes every queue the mode has.
-- **By mode:**
-  - **Shared:** both forms are complete.
-  - **Hybrid:** `--at` says "Current State is local in this mode".
-  - **Private:** only `--worktree` exists. It is always a full pack, and `--since` is rejected, because there is no
-    commit baseline.
-- **`--since`** defaults to the most recent review **at a commit** in `diary/records/reviews.json`. That tracked,
-  append-only file is separate from `state.md`, so session-historian's rewrites can't wipe it. A cross-model review of
-  a pack adds a row with the commit, or for a `--worktree` pack its content hash, plus the date and where the review's
-  output was kept. A worktree review is recorded but doesn't move the commit baseline, so `--since` always resolves to
-  a commit. With no review at a commit yet, as on the first pack, there is no baseline: the pack includes **every**
-  in-force record and says it is a full pack.
-- **Contents:**
-  - purpose and objectives, with proposals;
-  - Current State, with a line saying how many non-diary commits came after `state.md` was last written;
-  - in-force principles with their text;
-  - the records changed since `--since`;
-  - **every open row in the queues it includes, and the dismissed rows that touch cited records**;
-  - the full text of every record cited.
-- **Exclusions are stated:** auto-memory, and `CLAUDE.md` text outside the status block.
-
-It uses plain Markdown with repo-relative links: no pointers, hooks or database. Any cross-model review tool can
-attach it as context.
+`memtoad pack --at <commit>` writes one self-contained Markdown file for a reviewer, from the tracked records at that
+commit: the open rows with their evidence and provenance; the dismissed rows whose records are still in force, with their
+reasons; the goals and state; and the **full text of every in-force record**. It says what it leaves out: auto-memory,
+`CLAUDE.md`, and in Hybrid the local state. `git diff` on the records gives any baseline. Private has no pack.
 
 ### 4.7 External sources: precedence stated, then tested
 - **At bootstrap,** the `CLAUDE.md` Project Memory section and one ordinary auto-memory entry, written by Claude as
   Claude Code expects, both say: "Project rules and status live in `diary/`; where other memory disagrees, the diary
-  wins."
+  wins." `CLAUDE.md`, and `AGENTS.md` if the project has one, point at the views.
 - **Memtoad never rewrites or deletes** existing auto-memory files. The one exception is that single new entry at
   bootstrap: with the owner's consent, Claude creates it through Claude Code's ordinary memory mechanism, as any
   memory is created. Memtoad itself writes no auto-memory file.
@@ -461,34 +337,19 @@ skills would keep writing into files the records no longer read.
      pointer still resolves. A duplicate slug stops the migration and is reported.
    - The 2.0 Index line and digest text are carried verbatim into `index` and `digest`.
 2. **Convert.**
-   - **2.0 heading labels become front matter.** `(…; superseded by <slug>)` becomes `supersedes: [<old id>]` on the
-     successor record, and `(…; retired <Mon YYYY>: <reason>)` becomes `retired: {date, reason}`. **Each conversion
-     also writes an `applied` queue row** (`found_by: migration`, with its outcome), so these known overrides are rows
-     too. The check verifies that the set of entries out of force is the same before and after, so no labelled entry
-     comes back into force.
-   - **Compaction flags** written into session_context become `open` rows (`found_by: compaction`), once the owner
-     has verified each one in the seeds file ("How the 2.0 files are read", below). Each goes in the queue of the
-     source file's scope: the tracked queue in Shared, the local queue in Hybrid. The flag line is the row's evidence,
-     with `source` provenance (§4.2).
-     - **Collision:** a seed whose key already has a row, in any state and any queue, gets no second row. The report
-       maps it to that row. Its text isn't copied anywhere, so in Hybrid no local text enters a tracked row; it stays
-       in the retained 2.0 originals.
-   - **Order:** `migrate` processes tracked sources before ignored ones. So when an override is found in both, its row
-     is always the tracked one, and `pack --at` shows it.
-   - **Status words** added to Index lines (", active") are dropped.
-   - **Every prose partial override** in the diary ("partly lifted since", "half superseded") that the owner verifies
-     in the seeds file becomes a **queue row** (`found_by: migration`), with the line quoted as evidence and `by` set
-     or null. Together with the compaction flags, that **seeds the queue** with the overrides already known.
-   - **Auto-memory is not migrated in 3.0a:** its entries aren't diary records. Its invented labels belong to the 3.0b
-     audit (§5.2).
-   - **Levels are assigned mechanically, as a starting default.** An entry that isn't compacted, which stock 2.0
-     startup reads in full, becomes `principle`. A compacted entry, which stock startup sees as a digest, becomes
+   - **2.0 heading labels become front matter:** `supersedes` on the successor, or `retired`. The check verifies that the
+     set of entries out of force is the same before and after.
+   - **The overrides the owner lists become open rows** (the seeds file, below): compaction flags, and prose partial
+     overrides such as "partly lifted since". Flag lines are also carried like any other text.
+   - **Index lines are kept verbatim,** status words included.
+   - **Auto-memory is not migrated in 3.0a:** its entries aren't diary records.
+   - **Levels are a starting default:** an entry stock 2.0 startup reads in full becomes `principle`, a compacted one
      `detail`.
 3. **The coverage check.** Every non-blank line of every 2.0 diary file is accounted for in the report, in exactly one
    of three categories:
    - **(a) carried verbatim** into a named record;
-   - **(b) converted,** with the mapping listed: a heading label into front matter, an Index or digest line into a
-     record field, or a compaction flag into a queue row (or, on a collision, onto an existing row);
+   - **(b) converted,** with the mapping listed: an Index or digest line into a record field, the `Last updated` line
+     into a date, or pure structure;
    - **(c) unmapped.**
 
    **Unmapped text is never dropped.** It goes verbatim into a `carried` record, one per source file, with that file's
@@ -498,17 +359,11 @@ skills would keep writing into files the records no longer read.
      ignored one only local output. The check compares the old `.gitignore` coverage with the new placement.
    - **What migration doesn't touch is reported too:** auto-memory and hand-written `CLAUDE.md` text are left
      unchanged and listed, so "not migrated" is visible rather than silent.
-4. **Shadow check.** On the pilot install, the most divergent install (Install A) and this repo, and before anything
-   is written:
-   - **A record-by-record comparison,** independent of levels and layout. For each 2.0 entry, it compares five things
-     against the entry's record: the full text (from the file or the export), the Index line, the digest, the date,
-     and whether it is in or out of force. Any difference is a migration error, by construction. A 3.0 view can't
-     equal 2.0 startup byte for byte, so views are not compared.
-   - **The rendered views are then reviewed by the owner by eye,** for layout and altitude. This is not a correctness
-     check.
-   - **Local wrappers are outside both checks.** A wrapper that changes what startup loads (Install A's Index-only
-     startup) is listed in the report as a deviation.
-5. **The level sitting.** It comes after the shadow check passes, once per install:
+4. **Shadow comparison.** Before anything is written into place, a one-shot script, independent of the migrator's code
+   and not part of the package, compares each 2.0 entry of all three installs with its record: full text, Index line,
+   digest, date, in or out of force. The owner then reads the rendered views. Local wrappers (Install A's Index-only
+   startup) are outside both, and listed.
+5. **The level sitting.** It comes after the shadow comparison passes, once per install:
    - Claude proposes promotions and demotions, and lists plausible candidates it would leave unchanged, each with a
      one-line reason. **No numeric target and no budget.**
    - The owner decides each one, can add any, and closes the sitting by confirming that every rule needed at startup
@@ -524,16 +379,10 @@ an extra index source. Each fixture has a planted "odd" line that must come out 
 
 **How the 2.0 files are read** (settled in build step 2):
 
-- **The command:** `memtoad migrate --diary DIR --out DIR --date YYYY-MM-DD [--export FILE] [--tracking MODE]`.
-  - `--out` must be empty or new, and outside the diary.
-  - `--date` is the migration date. It is used where 2.0 has no date, so output is deterministic.
-  - `--seeds FILE` gives the owner-verified overrides (below).
-  - There is no `--apply`. Writing into place is the cut-over.
-- **Tracking comes from git** (`git check-ignore` on each 2.0 file).
-  - Inside a repository git decides: a `--tracking` that disagrees stops the migration, and verification reads git
-    again rather than trusting the flag.
-  - Outside a repository, `--tracking` is required. Only 2.0's three modes are accepted: all tracked, only `session_context.md` ignored, or all ignored.
-  Anything else stops.
+- **The command:** `memtoad migrate --diary DIR --out DIR --date YYYY-MM-DD [--export FILE] [--seeds FILE]`. `--out` is
+  empty or new, and outside the diary. There is no `--apply`: writing into place is the cut-over.
+- **Tracking comes from git,** which migration requires. Only 2.0's three modes are accepted: all tracked, only
+  `session_context.md` ignored, or all ignored. Verification reads git again.
 - **Entries are split exactly as 2.0 split them.** The parser is a port of memstore's, and a parity test holds it to
   the original. An entry runs to the next heading, so a line after an entry's closing `---` belongs to that entry.
 - **A compacted entry's full text comes from the export,** matched by its pointer. The pointer must be exactly
@@ -543,37 +392,19 @@ an extra index source. Each fixture has a planted "odd" line that must come out 
 - **Index lines map to digests by position,** as 2.0 wrote them, and each must start with its digest's lead. On any
   mismatch the Index lines are carried over unsorted, with a warning.
 - **Only 2.0's own region header lines are structure.** A customised header is carried.
-- **2.0 labels become front matter,** using 2.0's own label rule:
-  - the label is read from a compacted entry's digest lead and from a full entry's heading;
-  - `superseded by` adds the old id to the successor's `supersedes`, and `retired` sets `retired`;
-  - full month names, three-letter forms and "Sept" all become `YYYY-MM`.
-
-  Each conversion gets an applied row: the heading or lead is quoted as evidence, with `source`, and it carries the
-  hashes of both bodies. The body keeps its verbatim heading, so no text hash moves. Migration stops on a malformed
-  label, because it would otherwise read as in force, and on a `superseded by` that names no entry. Verification
-  re-reads the 2.0 labels and requires the same set of entries out of force before and after.
-- **Prose overrides and compaction flags come from a seeds file,** because 2.0 has no grammar for them. Finding them
-  is the reading work of the migration session; the tool has no phrase search, which would be the 3.0b override
-  linter.
-  - Each seed names `file`, `line`, `line_hash` (the hash printed for that line in `migration-report.json`),
-    `found_by` (`migration` or `compaction`), `subject` and `by`.
-  - The tool quotes the line itself as evidence, and refuses a seed whose hash no longer matches its line.
-  - `subject` and `by` must name decisions or lessons.
-  - A seeded line that would otherwise be carried becomes (b), mapped to its row. A line that is already verbatim in
-    a record stays there and also gets a row.
-  - Rows are placed in the queue of the file's scope, tracked files first.
-  - A seed whose key already has a row in any state gets no row and is mapped to the existing one in the report.
-- **Status words:** only 2.0's `, active` suffix is dropped from an Index line. The report counts each drop, and
-  verification rebuilds the line from the `index` field plus the dropped suffix.
+- **2.0 labels** are read with 2.0's own rule: a digest's lead, or a full entry's heading. A malformed label, or one that
+  names no entry, stops the migration. The body keeps its heading.
+- **Seeds:** a JSON list of `{file, quote, found_by, subject, by}` that the owner verified. The quote must occur
+  exactly once in that 2.0 file, so one that no longer fits is refused; it becomes the row's evidence, in the queue of the file's scope. Finding them is
+  the reading work of the migration session: the tool has no phrase search.
 - **An entry with no slug stops the migration,** naming the line, and so does a slug used in both files.
 - **An undated entry keeps `date: null`** and is listed as a warning. Dates are never invented. 2.0 allowed undated
   entries and sorted them last; the pilot install has 68 undated lessons.
 - **The session context:** the sections Arc, Current State and Most Recent Sessions become the state record.
   Everything else is carried, including Open Items. The `Last updated` line gives the state's date, and `--date` is
   the fallback.
-- **The report** (`migration-report.md` and `.json`, at the top of `--out`) gives line numbers, categories, targets and
-  each line's hash, for writing seeds. It never quotes line text. A hash of a short line can still be confirmed by
-  guessing, though, so in Hybrid and Private mode the report counts as local content and isn't committed.
+- **The report** (`migration-report.md` and `.json`, at the top of `--out`) gives line numbers, categories and targets,
+  never text.
 - **Verification is independent of the line ledger.** It re-reads the 2.0 files, the export and the written tree,
   checks each line at its exact place in its record or field, checks each record's scope against its file's, and runs
   `memtoad check` on the result.
@@ -595,30 +426,24 @@ how it was caught, and its **source**:
 | `needed-local` | A fact that should have been private had no home |
 | `detail-missed` | Needed detail wasn't loaded |
 
-session-historian also adds a one-line self-report each session: whether stored memory was needed, and whether it was
-found.
+The tags are what §5.2's triggers count.
 
 ### 4.10 The code
-3.0a needs deterministic code: the renderer, the hash manifest, the lossless and coverage checks, the queue invariants
+3.0a needs deterministic code: the renderer, the manifest, the lossless and coverage checks, the queue invariants
 and the pack. A prompt can't do that deterministically.
 
 - **A new `memtoad` Python package,** standard library only, Python 3.9 or later. macOS's `/usr/bin/python3` is 3.9,
   so a Mac needs nothing extra. Tests run on the floor version.
-- **The code reads, validates, renders and keeps the books; it does not author.** Skills and the owner write records
-  and decide about rows. **The tool then carries a decision out** (`memtoad queue`, `memtoad objective`), because a
-  settled row holds text hashes and its key is unique across queues, which a prompt can't get right. It never writes a
-  rule's text, and every reason comes from the caller. The commands:
-  - `memtoad check`: the schema and required fields, one open row per key across queues, reasons on dismissals,
-    `supersedes` targets that exist, the evidence rule, and the scope rules (§4.11). It also reopens dismissed rows
-    whose named records changed. That is the only write `check` makes.
-  - `memtoad queue list`: read-only (§4.12). `queue supersede`, `restate`, `retire`, `name` and `dismiss` carry out one
-    decision on one open row, and `memtoad objective confirm` and `reject` settle a status proposal (§4.5). Each
-    requires a diary that passes `check`, writes the record before the queue, reruns `check`, and puts every byte back
-    if that finds an error. So a crash in between leaves the row open, and rerunning finishes it.
-  - `memtoad render`: the views and the status block, with the manifest and the three choices (§4.4).
-  - `memtoad pack` (§4.6).
-  - `memtoad migrate` (§4.8).
-- **One format: strict JSON** for front matter, `queue.json` and `reviews.json`. It is parsed with the standard `json`
+- **The code reads, validates and renders; it does not author.** Skills and the owner write records and decide about
+  rows. **The tool carries a decision out,** because settling a row changes a record and a queue file that must agree.
+  It never writes a rule's text, and every reason comes from the caller. The commands:
+  - `memtoad check`: the schema, ids, `supersedes` targets, reasons, the evidence rule, and the scope rules (§4.11). It
+    writes nothing.
+  - `memtoad render` (§4.4), `memtoad pack` (§4.6), `memtoad migrate` (§4.8).
+  - `memtoad queue list` (read-only), and `queue supersede`, `restate`, `retire`, `name` and `dismiss`, each for one open
+    row. Each needs a diary that passes `check`, writes the record before the queue, runs `check` again, and puts every
+    byte back on an error. After a crash in between the row is still open, and rerunning finishes it.
+- **One format: strict JSON** for front matter and `queue.json`. It is parsed with the standard `json`
   module, duplicate keys are rejected, and it is written with sorted keys and fixed indentation. Tests cover round
   trips and malformed input.
 - **Nothing is installed.** The plugin ships the source, and a skill runs it as `python3 -I <plugin>/memtoad/run.py`.
@@ -627,6 +452,8 @@ and the pack. A prompt can't do that deterministically.
   install, and stays available for the owner's own search.
 
 ### 4.11 Tracking modes and local scope
+**Frozen as built in step 4:** no mode-specific feature is added. Private is proven by fixtures only.
+
 Existing installs use one of bootstrap's three tracking modes: Shared, Hybrid (`session_context.md` gitignored) or
 Private (`diary/` and `CLAUDE.md` gitignored). They must migrate without losing information, so 3.0a carries those
 modes over with **the smallest local scope that does it**. This is the owner's explicit need under §5.2, and it is
@@ -663,13 +490,13 @@ built to the requirements §5.2 records for local scope.
 | | `records/` (tracked) | `local/` (gitignored) |
 |---|---|---|
 | **Shared** | everything | nothing |
-| **Hybrid** | decisions, lessons, goals, tracked `carried/`, `queue.json`, `reviews.json`, the tracked manifest | `state.md`, `session_context.md`, `misses.md`, `queue.json` for rows from ignored sources, the local manifest, local `carried/` |
+| **Hybrid** | decisions, lessons, goals, tracked `carried/`, `queue.json`, the tracked manifest | `state.md`, `session_context.md`, `misses.md`, `queue.json` for rows from ignored sources, the local manifest, local `carried/` |
 | **Private** | nothing | everything; `CLAUDE.md` stays ignored, as in 2.0 |
 
 - **Which queues each mode has:** Shared has `records/queue.json` only, Hybrid has both, and Private has
   `local/queue.json` only. No empty second queue is created.
-- **Tracked outputs read only tracked records.** That covers the tracked views, the status block, the tracked
-  manifest and `pack --at`.
+- **Tracked outputs read only tracked records.** That covers the tracked views, the tracked manifest and
+  `pack --at`.
 - **No relation from a tracked record or row to a local record.** In Hybrid this holds by construction: no local kind
   (state, misses, carried) can be a `subject`, `by`, `suspect` or `supersedes` target. `memtoad check` enforces it in
   every mode, by the root a record is in as well as by its kind. Relations from local to tracked are allowed.
@@ -682,54 +509,40 @@ built to the requirements §5.2 records for local scope.
   slightly. session-historian's writing rule is that in Hybrid a tracked record states the rule and its reason, not
   session work state. **This is a writing rule, not a guarantee.** A fact that needed to stay private but had no home
   is logged as `needed-local`, the trigger for per-record scope in 3.0b.
-- **A test proves the separation:** with sentinel strings planted in every local file, no tracked render, the manifest
-  or `pack --at` contains any of them. Git is the oracle for commands that write into a live diary: the test
+- **A test proves the separation:** with sentinel strings planted in every local file, nothing git would commit contains
+  any of them. Git is the oracle for commands that write into a live diary: the test
   searches every file git holds or would add, wherever it is. Every command must be listed as writing tracked output
   or as read-only, or the test fails.
 - **Real use:** the pilot (Install B) is Shared, so the exit-criteria reviews use complete pinned packs. Local scope is
-  proven by the migration checks and this repo's shadow check (§5.1), not by weeks of use.
+  proven by the migration checks and this repo's shadow comparison (§5.1), not by weeks of use.
 
 ### 4.12 Skills and the commit hook
-- **startup:** runs `memtoad check`, then `memtoad queue list`: open rows from every queue the mode has come first, each
-  with its actions; then objectives with any proposals, and anything whose `revisit` date is due; then the views, and
-  whether any of them isn't what the records say.
-  - **A diary with errors still shows every row it can read,** with the errors first, and rows `check` can't read are
-    shown as they are.
-  - A rule with an open row is treated as in doubt until the row is settled.
-  - The owner decides every row. Leaving it open is always offered, so a session is never held up.
-  - A 2.0 diary keeps the 2.0 startup; records are recognised by `diary/records/` or `diary/local/`.
-- **session-historian:**
-  - the capture procedures, including rows the owner points out (§4.3);
-  - objective proposals;
-  - the state record;
-  - `memtoad render` at the end of the run;
-  - the miss-log self-report.
-- **committer:** runs `memtoad check` and `memtoad render`, stages `diary/`, and writes the stamp below. **It never
-  runs capture.** If session-historian hasn't run this session, it says so and asks.
-- **bootstrap:** the records layout, the three modes as in §4.11, and the precedence statement with its single
+- **startup:** `memtoad check`, then `memtoad queue list`: open rows first, with their actions; then proposals, and what
+  is due for another look; then the views, and whether any isn't what the records say. A diary with errors still shows
+  every row it can read. A rule with an open row is in doubt until it is settled. The owner decides every row, and
+  leaving it open is always offered. A 2.0 diary keeps the 2.0 startup.
+- **session-historian:** capture (§4.3), the state record, and `memtoad render`.
+- **committer:** `memtoad check` and `memtoad render`, then stages `diary/`. It never runs capture. If session-historian
+  hasn't run this session, it says so and asks.
+- **bootstrap:** the `.gitignore` rule for the chosen mode, the directories, and the precedence statement with its single
   consented auto-memory entry (§4.7).
 - **`/tidy` is retired.** Its job is now capture plus the startup queue. The command is removed, and `list` drops it.
 - **grill-me and context-capture** read the rendered views as before. **skill-inventory** is unchanged.
-- **The commit hook has one rule for every mode.** A git hook can't see changes to ignored files, and the 2.0 hook
-  denies every code commit in Private mode, because nothing under an ignored `diary/` can be staged.
-  - **The rule:** after check, render and staging, committer writes `git write-tree` (the hash of the staged index) to
-    the gitignored `diary/.committer-stamp`. The hook passes **only** when the stamp equals the current
-    `git write-tree`, or when the commit is doc-only (the same skip-list as 2.0). Otherwise it denies.
-  - **What it proves:** committer ran on exactly this staged tree, and nothing more. It doesn't prove that capture ran
-    or that the views are fresh. Freshness stays the deferred 3.0b watermark.
-  - **Tests:** each mode × {code-only commit after committer, code-only commit without it, doc-only commit, index
-    changed after committer}.
+- **The commit hook** keeps 2.0's rule: deny `git commit` unless something under `diary/` is staged, or every staged path
+  is documentation, or the project has no `diary/`. **It also passes when git ignores the whole diary directory,** which
+  fixes 2.0's Private-mode bug, where it blocked every code commit.
 
 ## 5. How you know 3.0a is done, and what stage 2 builds
 
 ### 5.1 Exit criteria for 3.0a (all must hold)
 1. **Migration verified.** On the pilot install, the lossless check passes with zero pointer errors, and the most
-   divergent install's shadow check has been reviewed by the owner.
-2. **No loss on every path.** The coverage check and the record-by-record shadow check (§4.8) pass on Install A,
+   divergent install's shadow comparison has been reviewed by the owner.
+2. **No loss on every path.** The coverage check and the shadow comparison (§4.8) pass on Install A,
    Install B, this repo (Hybrid, no store), and a Private fixture.
-3. **The seeded queue is cleared.** Every row seeded at migration is `applied` or `dismissed` with a reason.
+3. **The seeded queue is cleared.** Every override the owner listed for the install was an open row before the first 3.0
+   startup, and is now `applied` or `dismissed` with a reason. An empty list is the owner's explicit statement.
 4. **Real use.** At least **4 weeks and 20 working sessions** on the pilot install with 3.0a, with the miss log kept
-   throughout.
+   throughout. It also measures how old open rows get, how each was settled, and whether one was corrected later.
 5. **No override found and then lost.** At the end, a spot check finds no override that is visible in record prose
    but has neither a `supersedes` relation nor a queue row. The check is the owner plus one cross-model review of a
    pack, asked specifically to look for one.

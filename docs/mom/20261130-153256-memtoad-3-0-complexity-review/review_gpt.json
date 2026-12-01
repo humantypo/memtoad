@@ -1,0 +1,148 @@
+{
+  "findings": [
+    {
+      "id": "F1",
+      "quote": "**Simplify**: Hybrid keeps only `state.md`, `misses.md` and the session view local; **one queue**, tracked.",
+      "issue": "This proposed B6 simplification conflicts with Hybrid's reason for having local scope. A known override found in ignored `session_context.md` or another ignored source either has to be quoted in the tracked queue, leaking local text, or is not queued and therefore is no longer shown at startup. The original design explicitly places rows from ignored sources in a local queue for this reason.",
+      "why_it_matters": "It can break both hard requirements at once: private information can enter git, or a known override can cease to be an open item. The fact that the currently known Hybrid diary has no flags does not establish that future Hybrid migrations or captures will not have them.",
+      "severity": "critical",
+      "suggested_fix": "Retain a local queue for Hybrid-scope evidence. It can be a much simpler local JSON section/file rather than a full parallel root, but tracked and local-source rows must remain separate and startup must display both."
+    },
+    {
+      "id": "F2",
+      "quote": "Private is \"Shared, with the whole diary ignored\", so it uses the same single root. The mode then needs no derivation beyond \"is the state file ignored?\"",
+      "issue": "Whether `state.md` is ignored cannot distinguish Hybrid from Private, nor establish that all files which must be local are ignored and absent from the index. A Shared installation can also accidentally ignore one state path. This replaces a mode invariant with an ambiguous one-bit heuristic.",
+      "why_it_matters": "Misclassification can write a Private diary's records or views to tracked paths, or treat a Hybrid installation as Private and hide expected shared records. This is precisely the fresh-clone and leakage problem that motivated the more elaborate original rule.",
+      "severity": "major",
+      "suggested_fix": "Derive and validate mode from a small set of canonical paths: one tracked-record path and one local path, plus an index check. Do not infer it solely from `state.md`; reject ambiguous combinations."
+    },
+    {
+      "id": "F3",
+      "quote": "**Cut**: step 7 needs a \"add a queue row\" command anyway; use it after migration. Flag lines are simply carried.",
+      "issue": "The seeds file is not just a convenience for creating rows. It is the owner-reviewed enumeration of known prose overrides and compaction flags, binds each finding to a particular source line, and makes migration verification able to say which known items became queue rows. Merely carrying a flag line leaves a known override outside the startup queue.",
+      "why_it_matters": "This directly defeats the stated remedy for the 14 observed cases: the flags and verified prose overrides can survive as text yet never be surfaced until settled. It also weakens the claim that migration has accounted for the semantic conversion rather than merely retained bytes.",
+      "severity": "critical",
+      "suggested_fix": "Keep migration-time seeding and owner review, but simplify its representation if desired: a manually prepared JSON/Markdown list of source path, quoted line, subject and successor is sufficient. Preserve a stable source fingerprint or hash if the source can change between review and migration."
+    },
+    {
+      "id": "F4",
+      "quote": "**Cut**: a dismissal stays dismissed, and a new override is a new row. Then rows need no hashes",
+      "issue": "A new override is not necessarily detected merely because a dismissed row's subject or successor was edited. The system has deliberately deferred the override linter, and capture is not guaranteed to recognize the renewed conflict. Thus this change turns an earlier known, dismissed concern into an invisible stale judgement.",
+      "why_it_matters": "The queue is supposed to make found overrides persist until correctly resolved. A dismissal about an old rule can silently govern materially changed rules, which is a plausible recurrence of the core follow-through failure.",
+      "severity": "major",
+      "suggested_fix": "Keep a narrow invalidation rule for dismissed rows, but compare all applicability-relevant fields, not only body text. Alternatively, reopen a dismissal whenever its subject or successor record revision changes, using a hash of canonical front matter plus body."
+    },
+    {
+      "id": "F5",
+      "quote": "A record's text hash is `sha256:` plus the hex SHA-256 of its body's UTF-8 bytes. Front matter isn't part of it, so a change of level, a new `supersedes` or a retirement doesn't count as a change of text (\u00a74.2).",
+      "issue": "Even before the proposed B4 cut, the reopening mechanism does not detect changes that alter whether a rule is in force: adding `supersedes`, changing `retired`, or changing other relationship metadata leaves the body hash unchanged. Those are exactly changes capable of invalidating a dismissal.",
+      "why_it_matters": "The design claims hashes guard against \u201ca dismissal outliving the texts it judged,\u201d but applicability is not determined by text alone. This makes the existing mechanism weaker than claimed and makes its complexity harder to justify in its present form.",
+      "severity": "major",
+      "suggested_fix": "If dismissal reopening is retained, hash a canonical projection containing the body and the fields relevant to force and relations (`supersedes`, `retired`, and the referenced identities). Exclude purely presentational fields such as level if that is the intended boundary."
+    },
+    {
+      "id": "F6",
+      "quote": "A seed whose key already has a row in any state gets no row and is mapped to the existing one in the report.",
+      "issue": "Suppressing a newly found seed because an old row with the same `(subject, by)` key was dismissed conflates identity with evidentiary status. A prior dismissal may have rejected weak or mistaken evidence; new evidence from a different source may make the same claimed override actionable. The unreviewed tracked-first/collision change strengthens this suppression rather than providing a way to reopen or append evidence.",
+      "why_it_matters": "A known override can be effectively discarded without being reconsidered, despite new supporting evidence. In Hybrid, the local source can additionally disappear from the actionable queue entirely because it is only mapped to an old tracked or dismissed row.",
+      "severity": "critical",
+      "suggested_fix": "On collision with an open or applied row, append provenance/evidence to that row. On collision with a dismissed row, reopen it or create an explicit evidence-reconsideration event that startup shows; never silently map new evidence to a dismissal."
+    },
+    {
+      "id": "F7",
+      "quote": "Every non-blank line of every 2.0 diary file is accounted for in the report, in exactly one of three categories:",
+      "issue": "A non-blank-line ledger is not a proof that no information was lost. Blank lines can be meaningful Markdown structure, and line accounting cannot prove preservation of final newlines, line endings, or bytes outside the parser's recognized entry boundaries. This sits uneasily with the separate assertion that bodies are kept byte-for-byte while the new format requires UTF-8 and `\\n` line endings.",
+      "why_it_matters": "The owner\u2019s requirement is losslessness, not merely retention of non-empty textual content. An implementation can pass the stated coverage check while changing or omitting source formatting/content that was not assigned to an entry.",
+      "severity": "major",
+      "suggested_fix": "Define losslessness at the byte-stream level for every source file, or explicitly retain each original source file verbatim alongside converted records until owner retirement. If normalization is intended, make it an explicit, owner-approved conversion with original bytes retained."
+    },
+    {
+      "id": "F8",
+      "quote": "**Cut to** a command that concatenates the views and the open rows. They are plain Markdown already; a reviewer can be given the commit.",
+      "issue": "The rendered views intentionally show full text only for principles and one-line Index entries for many other in-force records. A concatenation of views therefore is not equivalent to the planned pack, which includes changed records, cited record text, relevant dismissed rows, provenance, and a defined commit baseline. \u201cGive the reviewer the commit\u201d assumes repository access and that the reviewer knows which omitted files to inspect.",
+      "why_it_matters": "The simplified output can conceal relevant detail from the cross-model review that is itself an exit criterion. It also removes reproducibility of what the reviewer was actually given, which makes findings difficult to audit later.",
+      "severity": "major",
+      "suggested_fix": "Keep a small self-contained pack: select a commit explicitly, include open rows and provenance, and include full text for every in-force record that is not otherwise fully rendered, plus records changed since an optional baseline. `reviews.json`, worktree packing, and elaborate hash modes can be deferred."
+    },
+    {
+      "id": "F9",
+      "quote": "**Simplify**: one dated line per miss, free text. Drop the codes and the self-report",
+      "issue": "The source codes are the measurement mechanism used to trigger or reject each proposed 3.0b feature. Free text makes counts by source subjective and retrospectively editable, so it cannot support the stated rule that a feature is built after two pilot misses from its source. The per-session self-report is a separate, weakly justified ritual and can be dropped, but the codes should not be.",
+      "why_it_matters": "Without structured incident categories, the design cannot honestly claim that later infrastructure is evidence-triggered rather than selected from anecdotes. This undermines the central anti-overbuilding safeguard.",
+      "severity": "major",
+      "suggested_fix": "Keep a required small enum for incident source, with optional free text and owner confirmation. Drop the per-session \u201cmemory was needed/found\u201d self-report unless a short trial shows it finds incidents that correction-based logging misses."
+    },
+    {
+      "id": "F10",
+      "quote": "**Keep** the stamp idea: it fixes 2.0's hook, which blocks code commits in Private mode.",
+      "issue": "The stamp does not fix the installed 2.0 hook; the owner has decided not to patch 2.0, and 3.0\u2019s hook exists only after migration. More fundamentally, the stamp proves only that a command ran on an index tree, as the design admits; it proves neither capture nor memory freshness, and a solo user can write an equivalent stamp. No observed override failure is attributed to commits made without a hook.",
+      "why_it_matters": "This is substantial enforcement machinery with friction on every code commit, aimed at a problem not evidenced in the brief and not actually solved for existing 2.0 Private use before cut-over.",
+      "severity": "major",
+      "suggested_fix": "Defer or cut N3 for the pilot. Have the committer command run `check` and render as a normal workflow, and add enforcement only if the miss log or a real stale-commit incident demonstrates that voluntary use fails."
+    },
+    {
+      "id": "F11",
+      "quote": "B3 | Queue actions as commands, with rollback | 200 | A prompt inventing hashes; half-done actions | Follows from B4 | **Simplify** with B4",
+      "issue": "B3 does not follow from B4. Even with no row hashes, settling a row changes at least a record and queue state, and restatement can create a record as well. Those are multi-file state transitions with crash and retry cases. The design's claim that a crash simply leaves the row open and rerunning finishes is not established by per-file atomic rename or by rollback-on-reported-error.",
+      "why_it_matters": "Removing or underdesigning transactional/idempotent queue actions can produce the exact ambiguous half-applied state the queue is meant to avoid: a record supersedes another while its row remains open, or a restatement exists with no durable link to the action.",
+      "severity": "major",
+      "suggested_fix": "Retain a minimal idempotent action layer independent of B4. Define recovery for each action by inspecting durable record relations, or use a small write-ahead intent file/journal; test crashes after each file write. Rollback need not be a general transaction framework if actions are safely reconcilable."
+    },
+    {
+      "id": "F12",
+      "quote": "What would have fixed those 14: a list of open overrides that startup shows every time until each is settled.",
+      "issue": "The evidence shows that four flags and roughly ten prose overrides were found or visible but not acted on after being presented as one-time advice. It does not show that repeated startup display would cause correct settlement rather than repeated deferral, dismissal, or habituation. Nor have the capture, startup, or queue actions run on a live diary.",
+      "why_it_matters": "A queue is a plausible and reasonable hypothesis, but presenting it as a demonstrated fix masks the need for a pilot metric on whether rows are accurately settled and whether startup attention is sustained. It also weakens the basis for surrounding queue infrastructure.",
+      "severity": "minor",
+      "suggested_fix": "State this as the pilot hypothesis: repeated visible rows should reduce found-but-unsettled overrides. Measure row age, settlement disposition, and any later correction of dismissed/applied rows rather than claiming the causal result in advance."
+    },
+    {
+      "id": "F13",
+      "quote": "B5 | The evidence rule: a verbatim quote in a same-scope record, checked by the tool | 40 | Invented evidence; local text in tracked rows | Never | **Cut** the check; keep evidence as a required quote",
+      "issue": "A required but unchecked quote is readily fabricated, stale, or copied from the wrong scope. The proposed B6 simplification also makes scope separation more fragile, so removing the only automated guard against a tracked row citing local material is poorly timed. The check does not prove that a quote semantically establishes an override, but it does cheaply verify provenance and leak boundaries.",
+      "why_it_matters": "This is one of the few low-cost controls that supports auditable queue decisions and the local-scope promise. Its lack of a previously observed failure is unsurprising because it guards a new data format that has not yet run live.",
+      "severity": "major",
+      "suggested_fix": "Keep the mechanical existence-and-scope check, while describing it narrowly as a provenance check rather than proof of truth. Permit explicit migration provenance as the documented exception."
+    },
+    {
+      "id": "F14",
+      "quote": "B15 | Migration: dropping the \", active\" status word | 15 | Stale status words | Seen once; gone from both installs when checked | **Cut**",
+      "issue": "Dropping text during migration is inconsistent with the hard requirement that existing installs migrate without losing information. A status word may be stale or semantically undesirable, but it is still part of the source. The fact that the two inspected installs no longer contain it does not justify silently discarding it in another existing installation.",
+      "why_it_matters": "This creates a known, intentional information-loss path in the migration code and undermines the otherwise strong lossless-migration claim. A scratch report is not an adequate permanent preservation mechanism if originals are later retired.",
+      "severity": "major",
+      "suggested_fix": "Keep the tiny conversion path: preserve the original Index line in migration provenance or a carried field, while omitting `active` from the operational rendering. Alternatively stop on such a suffix and require an owner disposition."
+    },
+    {
+      "id": "F15",
+      "quote": "B19 | Scrubbing control characters from output | 10 | A record altering the terminal | Never | **Cut** or keep; tiny",
+      "issue": "This treats terminal-control handling as ordinary speculative feature work. Migrated or hand-edited text is untrusted display input, and ANSI escapes, cursor control, and clipboard sequences can alter what the owner sees or copies even in a single-user system. This is a general safety boundary, not evidence-dependent product behavior.",
+      "why_it_matters": "The cost is negligible and the failure can be triggered accidentally by copied text, not only by an adversary. Removing it gains virtually no simplicity while weakening safe inspection of the portable source.",
+      "severity": "minor",
+      "suggested_fix": "Keep B19, but make it explicit that output rendering escapes or visibly represents control characters while preserving raw source bytes in records."
+    }
+  ],
+  "strongest_counterargument": "The observed problem supports a persistent queue, not a 3,000-line platform. A much smaller portable migration plus one visible queue, basic validation, and a simple self-contained review export would satisfy the hard requirements and test the central hypothesis; most of the remaining renderer-protection, hook, status-block, multi-mode metadata, and history machinery is untested complexity that can itself create new ways for memory to become stale or inaccessible.",
+  "overall_assessment": "3.0a has a sound core: portable text records, loss-preserving conversion, and a queue that keeps known overrides visible. But the audit is too willing to cut cheap integrity controls while retaining several much larger mechanisms whose benefit has not been demonstrated. The proposed B6 and B13 simplifications are not safe as written because they can violate the owner\u2019s non-leak and no-known-override requirements; the quickest credible pilot is a narrower portable core, not the full planned platform or the proposed one-queue Hybrid design.",
+  "answers": [
+    {
+      "question": "Is 3.0a infrastructure for its own sake?",
+      "answer": "Partly yes. The non-infrastructural core is: plain portable records (or an equivalent lossless plain-text export), a lossless migration with retained originals/provenance, one persistent queue for known overrides, and a startup path that displays it. A basic validator and a simple renderer/export are reasonable support for that core. The strongest infrastructure-for-its-own-sake candidates are the committer stamp and hook (N3), the full commit-pinned/worktree/review-baseline pack design (N4), applied queue rows as history (B14/N1), per-block edit tracing and multi-hash manifests (B9/B10), canonical-form warnings (B18), and generated status blocks unless the owner can identify an agent that actually relies on them (B11). Local scope is not infrastructure for its own sake because it follows from a hard migration/privacy constraint, but the present two-root/two-manifest implementation is more elaborate than necessary and its proposed one-tracked-queue replacement is unsafe."
+    },
+    {
+      "question": "How does a much smaller 2.1 compare, and is 3.0a worth it?",
+      "answer": "A literal 2.1 that leaves 2.0 diary files as the only source and merely adds a tracked queue would address the observed follow-through failure surprisingly well: it would keep known flags visible. But it would not meet the stated model-neutral-memory requirement for compacted entries whose full text exists only in Chroma, and it would not provide a credible lossless migration path away from that dependency. It also would not normalize or make easily reviewable the existing fragmented records, auto-memory conflicts, and generated views. For one owner, the worthwhile difference is therefore not the full 3.0a design; it is a minimal 2.1-plus: export every 2.0 entry to portable Markdown losslessly, retain originals, add the persistent queue, and provide a simple review concatenation that includes full relevant records. The rest should wait for measured misses."
+    },
+    {
+      "question": "What should be built from here to reach a pilot soonest?",
+      "answer": "Freeze the six built steps except for correcting the identified safety defects. Build step 7 in its minimal form: capture only uncertain or owner-identified overrides into open rows; settled supersedes/retirements live in records, without applied history rows. Keep a miss log with a required source code and optional note, but omit session self-reports. Finish an ordinary Shared-mode pilot path first: migration verification/shadow comparison, a simple self-contained pack, bootstrap/preference instruction if wanted, and cut-over. Preserve Hybrid/Private migration support only to the extent needed to convert their existing data safely, including a local queue for local evidence; do not expand those modes during the pilot. Defer the hook/stamp, `reviews.json`, worktree/`--since` packing, status blocks, objective workflow commands, canonical warnings, and sophisticated view-edit recovery. Do not weaken independent migration verification merely by merging it into the same code path as coverage checking."
+    },
+    {
+      "question": "Which proposed keeps should be cut, and which proposed cuts should be kept?",
+      "answer": "From the author's keeps, I would cut or defer B11 unless a concrete consumer requires generated `CLAUDE.md`/`AGENTS.md` status, and N3. I would reduce B8 to the few views actually used by startup/review, and reduce B1 to a small schema/parser rather than treating strict-format machinery as an end in itself. I would retain B1's portable-source principle, B2, B6 with a safer simpler scope design, B10 in whole-view form only, B12, B20, N6's independent comparison, N7, and N8's evidence-gated deferral. From the author's cuts, keep B5's mechanical evidence/scope check, B13's owner-reviewed migration seeding function, B15's preservation/conversion of `, active`, B19, and N2's source codes; retain B4 only in corrected form that notices applicability-relevant changes. Retain B16 unless the owner verifies that every installation they promise to migrate is in Git or agrees that initializing Git is an acceptable prerequisite. Cutting B7, B17, B18, applied-row history in B14/N1, and detailed B9 tracing is reasonable."
+    },
+    {
+      "question": "Is there a simpler local-scope design than the proposed B6 simplification?",
+      "answer": "Yes. Do not create symmetric parallel roots with duplicated manifests and all the associated mode machinery. Keep one tracked portable-record tree for Shared and Hybrid, and use a small fixed set of ignored Hybrid sidecars: local state/session view, misses, local carried material, and a local queue for findings whose evidence came from ignored sources. Private uses the same layout wholly under an ignored diary directory. At migration, classify each old file using Git and preserve its scope; at runtime, validate a few canonical tracked/local paths and the index rather than derive mode from whether `state.md` is ignored. Eliminate the local manifest and the promise to merge hand edits into rendered views: generated files either match their last render or rendering stops, and records are edited directly. This preserves the important invariant\u2014no local evidence in tracked outputs and no known local override dropped\u2014without two general-purpose roots, two full manifests, cross-root record relations, or the unsafe single tracked queue."
+    }
+  ]
+}

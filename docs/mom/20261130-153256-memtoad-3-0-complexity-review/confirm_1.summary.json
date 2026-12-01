@@ -1,0 +1,542 @@
+{
+  "round": 1,
+  "disputed": 4,
+  "total": 27,
+  "table": [
+    {
+      "id": "grok:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F2",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F3",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Capture-on-edit is named as the producer, but only for body text and without saying how a hand edit is noticed; residual hole is at least disclosed as the weaker promise."
+      },
+      "gpt": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The weaker promise is clearly identified as an owner decision, and capture-on-edit is supplied as a partial replacement. The controlling design still needs to be updated before this can be built."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F4",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Wrong evidence citation was dropped. Keeping full views for the pilot is a judgment call, but 270 files and other-lab readers needing a file is a real operational reason, not sunk cost."
+      },
+      "gpt": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The author correctly withdraws the stale-list incident as evidence. The separate rationale\u2014hundreds of records that cannot reasonably be consumed individually by a session or external model\u2014is a plausible pilot need for views."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F5",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F6",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F7",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Corrected the non sequitur and kept one reconcilable command layer, which is the finding's allowed alternative; step-6 writes get an explicit keep with a new reason."
+      },
+      "gpt": {
+        "id": "grok:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The distinction from B17 is sound: queue settlement is a multi-file recoverable transition, while B17 edits one record. The promised restate and retire crash tests must actually be added."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F8",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F8",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "\u00a74 is now a real loss table against hard requirements, with restored items listed separately. Last-committed-manifest is explained in B10 rather than in that table."
+      },
+      "gpt": {
+        "id": "grok:F8",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "Section 4 still does not enumerate all consequential losses it claims to cover. In particular, it does not list removal of the last-committed-manifest protection, B18 canonical warnings, or plainly state that N1 gives up a row for immediately settled capture overrides and therefore changes the earlier queue promise."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "grok:F9",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F9",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F9",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F10",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F10",
+        "interpretation_correct": "partly",
+        "resolution": "adequate",
+        "comment": "Stamp is cut as asked, but the suggested replacement was no hook in Private and 2.0's rule in Shared/Hybrid. The author treated 'session state ignored' as covering Hybrid too, which the finding did not claim and which is not the 2.0 Private bug."
+      },
+      "gpt": {
+        "id": "grok:F10",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The proposed hook rule is a reasonable simpler Private-mode fix, and explicitly gives up enforcement in Hybrid as well."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "grok:F11",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F11",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F11",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F12",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F12",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F12",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "The new table does not give verdicts for all unreviewed history \u00a74 items. It omits the five post-revision-4 fixes, including unresolved-capture ordering, separate capture procedures, migrated label rows, the bootstrap auto-memory exception, and the narrowed promise-source list."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "gpt:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F2",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F3",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Quote-must-occur in the named 2.0 file is a sufficient fingerprint; a changed line fails closed."
+      },
+      "gpt": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The simplified seed list retains migration-time owner review and cut-over seeding. A quoted source is a weaker locator than the prior line hash if identical text occurs multiple times, but it is sufficient for the stated simplified owner-verified process."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F4",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "gpt:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Did not keep a narrow invalidation rule; framing it as the owner's weaker promise is justified by Never evidence and the broken as-built hash. N1 only partly covers the hole (body edits, not force fields)."
+      },
+      "gpt": {
+        "id": "gpt:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The author is entitled to recommend the weaker dismissal promise provided it is explicitly an owner decision; the capture-on-edit question is correctly described as only a partial replacement."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F5",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The audit correctly identifies the body-only reopening implementation as wrong if reopening is retained."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F6",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Dismissed/applied swallowing is fixed. Append-provenance onto an already-open tracked row is still unspecified, so Hybrid local evidence can still be omitted from the shown row; the override itself would still be visible."
+      },
+      "gpt": {
+        "id": "gpt:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "One open row per key with settled rows no longer suppressing later evidence directly addresses the finding."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F7",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F8",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F8",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F8",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F9",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F9",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F9",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F10",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F10",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F10",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F11",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F11",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Keep-without-hashes and reconcilable rerun match the finding. Present-tense test coverage in the B3 cell overstates what the author said still needs adding for restate/retire."
+      },
+      "gpt": {
+        "id": "gpt:F11",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The record-first, rerunnable action design is a valid minimal recovery approach, provided the stated crash tests for restate and retire are added."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F12",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F12",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F12",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F13",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "gpt:F13",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "Scope/leak half kept; dropping existence is justified by owner-spoken evidence and owner review before settle."
+      },
+      "gpt": {
+        "id": "gpt:F13",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "Retaining only the scope half does not retain provenance validation for ordinary record-based evidence. An owner-spoken report can be an explicit evidence type or exception without removing the existence check for all other rows; the revised rule also does not define how an oral report satisfies required evidence."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "gpt:F14",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F14",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F14",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F15",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F15",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F15",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    }
+  ],
+  "new_issues": {
+    "grok": [
+      {
+        "quote": "the hook gets one rule: it enforces nothing when git ignores the diary's session state, which covers Private and Hybrid. Shared keeps the 2.0 rule.",
+        "issue": "New unreviewed hook policy. Hybrid tracks decisions/lessons; the 2.0 failure is that a hook cannot see a fully ignored diary (Private). Grouping Hybrid with Private on 'session state ignored' is the same one-bit collapse gpt:F2 rejected for mode, and \u00a74's 'It never worked there' is false for Hybrid.",
+        "severity": "major"
+      },
+      {
+        "quote": "Hook enforcement in Hybrid and Private (N3) | No. It never worked there",
+        "issue": "Give-up table repeats the false Hybrid claim, which biases the owner toward a broader cut than either reviewer asked for.",
+        "severity": "major"
+      },
+      {
+        "quote": "Records are written first and each action can be rerun, which tests cover for a crash between the writes and for an error after them.",
+        "issue": "Conflicts with the author's gpt:F11 note that crash-rerun coverage exists for supersede and still has to be added for restate and retire.",
+        "severity": "minor"
+      },
+      {
+        "quote": "Capture also asks the question when an existing record's text is *edited*, so an edit can raise an override again (B4)",
+        "issue": "Partial B4 replacement watches body text only, not supersedes/retired (the fields gpt:F5 showed can invalidate a dismissal), and never says who detects a hand edit of a record file.",
+        "severity": "minor"
+      }
+    ],
+    "gpt": [
+      {
+        "quote": "A settled change is front matter plus git.",
+        "issue": "This contradicts the current design's promise that every known override is represented by exactly one open queue row and its capture rule that every replace, narrow, and retire writes an applied row. The audit must explicitly revise that promise and capture specification, or direct settled overrides have no queue history despite being described elsewhere as rows.",
+        "severity": "major"
+      },
+      {
+        "quote": "Settled rows never block.",
+        "issue": "The current design still says that every producer checks for a row \"whatever found it,\" that a dismissed override cannot come back, and that a seed with a row \"in any state\" gets no row. The current implementation rule therefore still silently suppresses the precise new evidence B4a says must become open.",
+        "severity": "critical"
+      },
+      {
+        "quote": "B13 now keeps seeding as a simple list {file, quote, subject, by, found_by}, applied by migrate; line numbers, hashes, 'covered' mapping and reclassification go.",
+        "issue": "The current migration specification still requires `line`, `line_hash`, report hashes, line-hash refusal, and any-state seed suppression. The proposed simplification and B4a cannot both be implemented from the current design without a synchronized replacement specification.",
+        "severity": "major"
+      },
+      {
+        "quote": "N3 cuts the stamp.",
+        "issue": "The current design still requires the committer to write `.committer-stamp` and the hook to reject commits without a matching `git write-tree`. Thus the audit's cut is not reflected in the remaining build specification, including the still-listed step-8 stamp tests.",
+        "severity": "major"
+      },
+      {
+        "quote": "B11 is cut; CLAUDE.md and AGENTS.md point at the views with the 'diary wins' sentence.",
+        "issue": "Design \u00a74.4 still requires rendering sentinel-delimited status blocks into `CLAUDE.md` and `AGENTS.md`, with substantial sentinel, symlink, and Private-mode rules. The audit has not removed the 110-line path it says is cut.",
+        "severity": "major"
+      },
+      {
+        "quote": "B15's cut removes the dropping code, so the Index line is kept verbatim.",
+        "issue": "The current migration design still states both \"Status words ... are dropped\" and \"only 2.0's `, active` suffix is dropped.\" As written, the authoritative migration instructions retain an intentional information-loss path.",
+        "severity": "critical"
+      },
+      {
+        "quote": "N2 keeps one source tag plus free text and drops the self-report.",
+        "issue": "The current design still mandates that `session-historian` add a self-report each session and lists it in the skill procedure. This leaves the ritual live despite the audit's decision to cut it.",
+        "severity": "minor"
+      },
+      {
+        "quote": "| Step 6: **the tool writes rows and front matter** | Keep, with a corrected reason: two files must agree. Not hashes |",
+        "issue": "Although \u00a76 is presented as verdicts for the unreviewed history \u00a74 changes, it omits the separately listed five fixes made after revision 4's final review. The document therefore still lacks the requested verdict for every unreviewed change.",
+        "severity": "major"
+      },
+      {
+        "quote": "The scope half is kept: a tracked row may not quote text found only in local records. The existence half is cut, because the rule as built can't hold what an owner says aloud.",
+        "issue": "No evidence representation distinguishes an owner-spoken assertion from a supposed verbatim record quote. Consequently the revised B5 rule both removes validation for normal record evidence and leaves unclear how an owner-originated row meets the requirement that evidence be present.",
+        "severity": "major"
+      }
+    ]
+  },
+  "overall": {
+    "grok": "not_converged",
+    "gpt": "not_converged"
+  },
+  "unusable_reviewers": []
+}

@@ -49,10 +49,10 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})(?:-(\d{2}))?$")
 
 ROW_FIELDS = ("id", "subject", "by", "suspects", "found_by", "evidence", "source", "opened_at", "state",
-              "outcome", "reason", "hashes")
+              "outcome", "reason")
 ROW_REQUIRED = ("id", "found_by", "evidence", "state")
 ROW_DEFAULTS = {"subject": None, "by": None, "suspects": [], "source": None, "opened_at": None,
-                "outcome": None, "reason": None, "hashes": {}}
+                "outcome": None, "reason": None}
 FOUND_BY = ("compaction", "capture", "migration", "conflict", "review", "owner")
 MIGRATION_FOUND_BY = ("compaction", "migration")
 ROW_STATES = ("open", "applied", "dismissed")
@@ -160,7 +160,7 @@ def row_value(row: dict, key: str):
     if key in row:
         return row[key]
     default = ROW_DEFAULTS.get(key)
-    return list(default) if isinstance(default, list) else (dict(default) if isinstance(default, dict) else default)
+    return list(default) if isinstance(default, list) else default
 
 
 def row_number(row_id) -> int:
@@ -217,9 +217,8 @@ def validate_row(row) -> list:
 
     source = row_value(row, "source")
     if found_by in MIGRATION_FOUND_BY:
-        if not (isinstance(source, dict) and set(source) == {"file", "line"} and _nonempty_str(source["file"])
-                and type(source["line"]) is int and source["line"] >= 1):
-            problems.append('a migration row needs source {"file": ..., "line": N}')
+        if not _nonempty_str(source):
+            problems.append("a migration row needs source, the 2.0 file it quotes")
     elif source is not None:
         problems.append("source is only for migration and compaction rows")
 
@@ -240,11 +239,4 @@ def validate_row(row) -> list:
         problems.append("a dismissed row needs a reason")
     elif reason is not None and not isinstance(reason, str):
         problems.append("reason must be text or null")
-
-    hashes = row_value(row, "hashes")
-    if not (isinstance(hashes, dict) and all(isinstance(k, str) and isinstance(v, str) and HASH_RE.match(v)
-                                             for k, v in hashes.items())):
-        problems.append("hashes must map record ids to sha256 text hashes")
-    elif state == "dismissed" and set(hashes) != set(named_ids(row)):
-        problems.append("a dismissed row needs a text hash for every record it names")
     return problems

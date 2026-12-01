@@ -1,0 +1,266 @@
+[
+ {
+  "id": "grok:F1",
+  "interpretation": "The '14 seen' count blends two failures: 4 found-then-forgotten flags, which a sticky queue addresses, and about 10 never-labelled overrides, which a queue can't detect. Judge each mechanism against the failure it addresses.",
+  "decision": "accepted",
+  "action": "\u00a71 splits the evidence into 4 follow-through and about 10 detection misses, says the queue only holds the latter once listed, and B2's evidence says 'Seen (4); a holder for the other 10'."
+ },
+ {
+  "id": "grok:F2",
+  "interpretation": "Cutting seeding removes the only designed way known overrides become open rows at cut-over, recreates the 2.0 failure, and makes exit criterion 3 vacuous. Keep a simplified owner-verified list applied during migrate, with a cut-over gate.",
+  "decision": "accepted",
+  "action": "B13 now keeps seeding as a simple list {file, quote, subject, by, found_by}, applied by migrate; line numbers, hashes, 'covered' mapping and reclassification go. N7 adds the gate, and an empty list must be the owner's explicit statement."
+ },
+ {
+  "id": "grok:F3",
+  "interpretation": "Cutting reopen leaves no producer of the 'new row' when an existing record's body is edited after a dismissal, and with B9 and N1 cut an override can vanish; the \u00a73 promise must change. Acceptable if the owner accepts the weaker promise; otherwise capture-on-edit or a warning.",
+  "decision": "accepted",
+  "action": "B4 is marked the owner's decision because it weakens a promise; N1 adds that capture also asks the question when an existing record's text is edited; \u00a74 lists it as given up and partly replaced."
+ },
+ {
+  "id": "grok:F4",
+  "interpretation": "The stale Open Items list justifies a generated objectives and state block, not full decision and lesson views. Make those optional for the pilot.",
+  "decision": "partially_accepted",
+  "action": "Accepted that the cited evidence was wrong: B8 no longer cites it. Views are kept on different evidence: Install A has about 270 records, and a session can't read them file by file. 'List indexes from check' would be a view printed elsewhere, and other labs' models need a file to read. Nothing is added to them, and B9/B10/B11 shrink what surrounds them."
+ },
+ {
+  "id": "grok:F5",
+  "interpretation": "'Is the state file ignored?' must mean git check-ignore on fixed paths even when absent, or the fresh-clone leak returns; and one tracked queue plus cutting B5 and B7 drops the no-local-text invariant without listing it.",
+  "decision": "accepted",
+  "action": "The author's B6 replacement is withdrawn. B6 keeps git-derived mode, two roots and the local queue as built, frozen. B5 is kept. B7's cut is listed in \u00a74 with the statement that the writing rule alone protects Hybrid's tracked text."
+ },
+ {
+  "id": "grok:F6",
+  "interpretation": "The shadow check is a different, independent check from the line ledger; merging it lets a ledger bug bless itself. Keep it independent, even as a one-shot script.",
+  "decision": "accepted",
+  "action": "N6: an independent one-shot script over the three diaries that shares no code with the migrator's ledger, outside the package."
+ },
+ {
+  "id": "grok:F7",
+  "interpretation": "B3 doesn't follow from B4: half-done actions exist without hashes. By B17's standard B3 could be cut to hand edits plus check; and the step-6 principle loses its premise if hashes go. Either revert to skills writing, or keep one transactional command.",
+  "decision": "partially_accepted",
+  "action": "Accepted that the reason was wrong: B3 and \u00a76 now give two files that must agree as the reason, not hashes. Rejected cutting to hand edits: a row and a record must change together, GPT (F11) argues to keep it, and the commands exist with crash tests (test_queue.py: crash between writes finished by rerunning; error restores every byte). B17 edits one file, so it is not the same case. No further actions or journal are added."
+ },
+ {
+  "id": "grok:F8",
+  "interpretation": "The give-up list was framed to look cheap and omitted seeding, coded triggers, pinned packs, capture-all, shadow independence, the leak invariant and the committed manifest. List each against a hard requirement.",
+  "decision": "accepted",
+  "action": "\u00a74 is now a table of everything given up, each marked against the hard requirements; items restored (seeding, tags, full-text pack, shadow independence, local queue) are listed separately; the committed-manifest rule's removal is explained in B10. Revision 3 adds the last-committed-manifest rule, B18, the stamp's proof, the self-report, and that N1 gives up a row for overrides settled on the spot, which changes \u00a73's promise."
+ },
+ {
+  "id": "grok:F9",
+  "interpretation": "\u00a75.2's triggers count misses by source, so free text removes the two-stage measurement plan. Keep a one-token tag; the self-report can go.",
+  "decision": "accepted",
+  "action": "N2 keeps one source tag plus free text and drops the self-report."
+ },
+ {
+  "id": "grok:F10",
+  "interpretation": "No known Private install; the stamp is new machinery for an unused path. The bug is Private's alone: the simple fix is no hook (or always-pass) when git ignores the whole diary, with 2.0's rule kept in Shared and Hybrid.",
+  "decision": "accepted",
+  "action": "N3 cuts the stamp; the hook passes only when git ignores the whole diary directory; Shared and Hybrid keep the 2.0 rule. The earlier grouping of Hybrid with Private is withdrawn."
+ },
+ {
+  "id": "grok:F11",
+  "interpretation": "'Ask' isn't a recommendation; cut the status block. 'Readable by any model' doesn't need it.",
+  "decision": "accepted",
+  "action": "B11 is cut; CLAUDE.md and AGENTS.md point at the views with the 'diary wins' sentence, revisited on a miss."
+ },
+ {
+  "id": "grok:F12",
+  "interpretation": "The unreviewed changes got no verdicts, though at least step 6's principle is affected by the cuts. Add a history \u00a74 verdict table.",
+  "decision": "accepted",
+  "action": "\u00a76 gives a verdict for each, including step-6 writes, the committed manifest, tracked-before-ignored, and label rows; it marks 'collisions in any state' as wrong. Revision 3 adds verdicts for the five post-revision-4 fixes, the post-run-2 fixes and the fold-in. Revision 4 adds row ids unique across queues (keep) and marks the uniqueness and tracked-first items replaced or moot."
+ },
+ {
+  "id": "gpt:F1",
+  "interpretation": "One tracked queue in Hybrid either leaks local evidence or drops a known override. Keep a local queue, simpler if wanted, and show both at startup.",
+  "decision": "accepted",
+  "action": "B6 keeps the local queue and both-queue startup as built; the one-queue proposal is withdrawn."
+ },
+ {
+  "id": "gpt:F2",
+  "interpretation": "Whether state.md is ignored can't distinguish Hybrid from Private nor show that everything local is ignored and untracked. Use a few canonical paths plus an index check and reject ambiguity.",
+  "decision": "accepted",
+  "action": "B6 keeps exactly that as built in step 4: two probe paths, an index check, and an error for the ambiguous combination."
+ },
+ {
+  "id": "gpt:F3",
+  "interpretation": "Seeding is the owner-reviewed enumeration of known overrides, bound to source text and verified. Keep it at migration, simplified, with a stable fingerprint.",
+  "decision": "accepted",
+  "action": "B13: kept at migration; the quoted text, which must occur in the named 2.0 file, is the fingerprint. Same as grok:F2."
+ },
+ {
+  "id": "gpt:F4",
+  "interpretation": "With the linter deferred, cutting reopen makes a dismissed concern an invisible stale judgement. Keep a narrow rule that also compares applicability fields.",
+  "decision": "partially_accepted",
+  "action": "The gap is accepted and shown to the owner as their decision (B4, \u00a74), with N1 asking, as a partial replacement, about every record the session changed in text, supersedes or retired. Not kept by default: no dismissal has ever happened, the rule is the main user of row hashes, and as built it is wrong (gpt:F5). If the owner keeps it, B4 and \u00a76 say front matter that changes force must count."
+ },
+ {
+  "id": "gpt:F5",
+  "interpretation": "The body-only hash misses changes to supersedes and retired, which are what can invalidate a dismissal. Hash a projection of body plus force-relevant fields if reopening stays.",
+  "decision": "accepted",
+  "action": "B4 and \u00a76 state it is wrong as built; it becomes moot if B4 is cut, and otherwise must be corrected that way."
+ },
+ {
+  "id": "gpt:F6",
+  "interpretation": "New evidence for a key that already has a row is silently swallowed, whether that row is open, applied or dismissed, and in Hybrid local evidence vanishes into a tracked row. It must be appended, reopen the row, or otherwise be shown.",
+  "decision": "accepted",
+  "action": "B4a now cuts the uniqueness altogether: every finding gets its own row, in its own scope's queue, with its own evidence and provenance, and startup groups rows by subject. Nothing can be suppressed, so no append or reopen rule is needed, and tracked-first becomes moot. It answers the history's reason for rejecting duplicates: shown twice is a nuisance, suppressed is a loss. Today's test enforcing the any-state rule goes with it."
+ },
+ {
+  "id": "gpt:F7",
+  "interpretation": "Accounting for non-blank lines isn't byte-level losslessness. Define it at byte level or keep the original files verbatim.",
+  "decision": "accepted",
+  "action": "B12 says line accounting isn't byte-level proof and that the original 2.0 files, kept verbatim until the owner retires them, are the actual guarantee."
+ },
+ {
+  "id": "gpt:F8",
+  "interpretation": "Concatenated views aren't the pack: views hold one-line Index entries for details. Keep a small self-contained pack for an explicit commit with open rows and full text.",
+  "decision": "accepted",
+  "action": "N4: one self-contained file for a named commit with the open rows and their evidence and provenance, the dismissed rows whose records are still in force with their reasons, state, goals, and the full text of every in-force record. No baseline, reviews.json, worktree mode or hashes; git diff on the records gives a baseline."
+ },
+ {
+  "id": "gpt:F9",
+  "interpretation": "The source codes are how \u00a75.2 measures; keep a small required enum, drop the self-report.",
+  "decision": "accepted",
+  "action": "N2, as grok:F9."
+ },
+ {
+  "id": "gpt:F10",
+  "interpretation": "The stamp doesn't fix the installed 2.0 hook, proves only that a command ran, and addresses no observed failure. Defer or cut it.",
+  "decision": "accepted",
+  "action": "N3 cuts the stamp. The Private bug is fixed by passing when git ignores the whole diary; enforcement beyond the 2.0 rule waits for a miss."
+ },
+ {
+  "id": "gpt:F11",
+  "interpretation": "B3 doesn't follow from B4: settling changes two files with crash cases, and per-file atomic renames don't establish recovery. Keep a minimal idempotent action layer, tested for a crash after each write.",
+  "decision": "accepted",
+  "action": "B3 is kept on that reason, without hashes. Recovery is reconcilable, not transactional: the record is written first, the row stays open, and rerunning recognises the record relation. Tests already crash at the second write for supersede and rerun; B3 now says the same is to be added for restate and retire. No journal."
+ },
+ {
+  "id": "gpt:F12",
+  "interpretation": "Whether a repeated list leads to correct settlement is untested; state it as the pilot's hypothesis and measure row age, disposition and later corrections.",
+  "decision": "accepted",
+  "action": "\u00a71 says so and names the three measures."
+ },
+ {
+  "id": "gpt:F13",
+  "interpretation": "A required but unchecked quote can be fabricated or cross scope; the mechanical existence-and-scope check is cheap. Keep it.",
+  "decision": "accepted",
+  "action": "B5 is kept as built (existence and scope), with one explicit evidence type excepted: a found_by owner row holds the owner's own words. In a tracked queue those words may still not be text found only in local records."
+ },
+ {
+  "id": "gpt:F14",
+  "interpretation": "Dropping ', active' loses source text, against the lossless requirement. Preserve it or stop for the owner.",
+  "decision": "accepted",
+  "action": "B15's cut removes the dropping code, so the Index line is kept verbatim; the wording now says this removes a loss. (Today the line is converted without the suffix, migrate.py 358.)"
+ },
+ {
+  "id": "gpt:F15",
+  "interpretation": "Scrubbing control characters is a cheap safety boundary, not speculative; keep it, preserving raw bytes in records.",
+  "decision": "accepted",
+  "action": "B19 is kept. Only printed output is scrubbed; records keep their bytes."
+ },
+ {
+  "id": "r1-grok:N1",
+  "interpretation": "Exempting Hybrid from the hook is a new, unreviewed policy and repeats the one-bit collapse.",
+  "decision": "accepted",
+  "action": "The hook passes only when git ignores the whole diary directory; Hybrid keeps the 2.0 rule (N3)."
+ },
+ {
+  "id": "r1-grok:N2",
+  "interpretation": "The give-up table says enforcement never worked in Hybrid, which is false.",
+  "decision": "accepted",
+  "action": "The row is now Private only: there the hook could only block every code commit."
+ },
+ {
+  "id": "r1-grok:N3",
+  "interpretation": "B3 overstates crash-rerun coverage.",
+  "decision": "accepted",
+  "action": "B3 says the test covers supersede, and restate and retire are to be added."
+ },
+ {
+  "id": "r1-grok:N4",
+  "interpretation": "The partial B4 replacement watches only body text and names no detector for hand edits.",
+  "decision": "accepted",
+  "action": "N1: capture asks about records the session changed in text, supersedes or retired; an unnoticed edit outside a session is a stated non-promise, also in \u00a78's \u00a73 row."
+ },
+ {
+  "id": "r1-gpt:N1",
+  "interpretation": "No row for settled changes contradicts \u00a73 and \u00a74.3.",
+  "decision": "accepted",
+  "action": "N1 and \u00a78 reword \u00a73's promise (settled in the records, dismissed with the owner's reason, or an open row) and \u00a74.3; \u00a74 lists it as part of the owner's decision."
+ },
+ {
+  "id": "r1-gpt:N2",
+  "interpretation": "The design's any-state rules still suppress new evidence.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a74.2 row drops key uniqueness altogether (B4a), and \u00a74.8's row drops any-state suppression, so no finding is suppressed."
+ },
+ {
+  "id": "r1-gpt:N3",
+  "interpretation": "The migration spec still requires line hashes and any-state suppression.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a74.8 row lists each removal."
+ },
+ {
+  "id": "r1-gpt:N4",
+  "interpretation": "The design still requires the stamp and its tests.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a74.12 row removes the stamp and its tests and states the hook rule."
+ },
+ {
+  "id": "r1-gpt:N5",
+  "interpretation": "\u00a74.4 still requires the status block.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a74.4 and \u00a74.7 rows remove it and state the pointer."
+ },
+ {
+  "id": "r1-gpt:N6",
+  "interpretation": "The design still drops ', active' in two places.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a74.8 row says status words aren't dropped, in both places the section mentions them."
+ },
+ {
+  "id": "r1-gpt:N7",
+  "interpretation": "The self-report is still mandated in two sections.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a74.9 and \u00a74.12 rows remove it."
+ },
+ {
+  "id": "r1-gpt:N8",
+  "interpretation": "Verdicts for the five post-revision-4 fixes are missing.",
+  "decision": "accepted",
+  "action": "\u00a76 adds all five, and the post-run-2 fixes and fold-in."
+ },
+ {
+  "id": "r1-gpt:N9",
+  "interpretation": "No evidence type distinguishes owner speech from a quote.",
+  "decision": "accepted",
+  "action": "B5: found_by owner is that type; all other rows keep the full check."
+ },
+ {
+  "id": "r2-grok:N1",
+  "interpretation": "The reworded promise leaves no place for dismissed candidates.",
+  "decision": "accepted",
+  "action": "The promise now has three cases: settled, dismissed with the owner's reason, or an open row (N1, \u00a78)."
+ },
+ {
+  "id": "r2-grok:N2",
+  "interpretation": "\u00a78 applies B4's cut unconditionally though it is the owner's decision.",
+  "decision": "accepted",
+  "action": "\u00a78's \u00a73, \u00a74.1 and \u00a74.2 rows are conditional on B4, with the corrected hash if it is kept."
+ },
+ {
+  "id": "r2-grok:N3",
+  "interpretation": "The kept hook rule is only named by reference to 2.0.",
+  "decision": "accepted",
+  "action": "N3 states the rule in full."
+ },
+ {
+  "id": "r2-gpt:N1",
+  "interpretation": "The recommendation uses already-built code as a reason, against the brief.",
+  "decision": "accepted",
+  "action": "The bullet is replaced: existing code is not counted, and the recommendation rests on the second-copy argument alone."
+ }
+]

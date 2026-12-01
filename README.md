@@ -171,6 +171,7 @@ memtoad/
 └── docs/                           # design work for the next major version (not used by the plugin)
     ├── memtoad-3.0-design.md       # the 3.0 design (current revision)
     ├── memtoad-3.0-design-history.md  # how it got there, rejected alternatives, lessons, review status
+    ├── memtoad-3.0-complexity-review.md  # what was cut at the halfway point, and why (design revision 6)
     ├── memtoad-3.0-leanings.md     # implementation leanings folded into design revision 5
     ├── memtoad-3.0-leanings-facts.md  # repo facts given to the reviewers
     └── mom/                        # cross-model review runs: findings, interpretations, verdicts

@@ -23,19 +23,11 @@ def _rel(path: str) -> str:
 
 
 def cmd_check(args) -> int:
-    report = check.run(args.diary, write=not args.dry_run, use_git=not args.no_git)
+    report = check.run(args.diary, use_git=not args.no_git)
     print(f"memtoad check: {_rel(args.diary)} (mode: {report.diary.mode}, "
           f"{len(report.diary.records)} records, {sum(len(q.rows) for q in report.diary.queues)} queue rows)")
     for problem in report.diary.problems:
         print(fmt.printable(f"{problem.level}: {_rel(problem.path)}: {problem.message}"))
-    if args.dry_run:
-        verb = "would reopen"
-    elif report.held_back:
-        verb = "would reopen, held back until the errors are fixed"
-    else:
-        verb = "reopened"
-    for path, row_id, why in report.reopened:
-        print(f"{verb}: {row_id} in {_rel(path)}: {why}")
     print(report.scope_note)
     errors, warnings = len(report.errors), len(report.warnings)
     print(f"{errors} error{'s' * (errors != 1)}, {warnings} warning{'s' * (warnings != 1)}")
@@ -44,8 +36,7 @@ def cmd_check(args) -> int:
 
 def cmd_migrate(args) -> int:
     try:
-        result = migrate.run(args.diary, args.out, export_path=args.export, date=args.date, tracking=args.tracking,
-                             seeds_path=args.seeds)
+        result = migrate.run(args.diary, args.out, export_path=args.export, date=args.date, seeds_path=args.seeds)
     except migrate.MigrateError as exc:
         print(f"memtoad migrate: {exc}", file=sys.stderr)
         return 2
@@ -58,8 +49,7 @@ def cmd_migrate(args) -> int:
               f"{counts['c']} carried")
     print(f"  {len(result.records)} records" + (f", {result.export_used} archived texts from the export"
                                                  if result.export_used else "")
-          + f"; {len(result.rows)} queue rows ({len(result.labels)} from 2.0 labels, "
-          f"{sum(1 for x in result.seeds if x[3] == 'created')} from seeds)")
+          + f"; {len(result.labels)} 2.0 labels converted; {len(result.rows)} open queue rows from seeds")
     for message in result.errors:
         print(f"error: {message}")
     for message in result.warnings:
@@ -81,8 +71,6 @@ def cmd_render(args) -> int:
         print(f"choices for {c.key}:")
         if "take" in c.choices:
             print(f"  take the fresh render (the edit is lost): memtoad render --take {c.key}")
-        if "keep" in c.choices:
-            print(f"  keep the edit: change the record {c.record} so that it renders as the edit, then render again")
         print("  abort: leave everything as it is")
     for note in result.notes:
         print(f"note: {note}")
@@ -139,11 +127,6 @@ def _add_queue_commands(sub) -> None:
     add(group, "name", queue.name, "give an unresolved capture its subject", subject=True)
     add(group, "dismiss", queue.dismiss, "not an override", reason=True)
 
-    group = sub.add_parser("objective", help="confirm or reject an objective's proposed status") \
-        .add_subparsers(dest="objective_command", required=True)
-    add(group, "confirm", queue.confirm, "set the proposed status")
-    add(group, "reject", queue.reject, "clear the proposal")
-
 
 def build_parser():
     """The parser, and the action holding its subcommands."""
@@ -151,9 +134,8 @@ def build_parser():
     parser.add_argument("--version", action="version", version=f"memtoad {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    chk = sub.add_parser("check", help="validate records and queues; reopen dismissed rows whose texts changed")
+    chk = sub.add_parser("check", help="validate records and queues; writes nothing")
     chk.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
-    chk.add_argument("--dry-run", action="store_true", help="report rows that would reopen, but write nothing")
     chk.add_argument("--no-git", action="store_true",
                      help="don't verify scope with git; only for a scratch tree, such as migrate's --out")
     chk.set_defaults(func=cmd_check)
@@ -163,19 +145,16 @@ def build_parser():
     mig.add_argument("--out", required=True, help="an empty or new directory for the migrated tree and its report")
     mig.add_argument("--export", help="the JSONL file from `memstore export`, for a diary with enhanced memory")
     mig.add_argument("--date", required=True, help="the migration date, YYYY-MM-DD, used where 2.0 has no date")
-    mig.add_argument("--seeds", help="owner-verified overrides to seed the queue with: a JSON list of "
-                                     "{file, line, line_hash, found_by, subject, by}")
-    mig.add_argument("--tracking", choices=migrate.TRACKINGS,
-                     help="the 2.0 tracking mode, when the diary isn't in a git repository")
+    mig.add_argument("--seeds", help="the overrides the owner listed: a JSON list of {file, quote, found_by, subject, by}")
     mig.set_defaults(func=cmd_migrate)
 
-    ren = sub.add_parser("render", help="render the views and the status block from the records")
+    ren = sub.add_parser("render", help="render the views from the records")
     ren.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
     ren.add_argument("--take", action="append", default=[], metavar="PATH",
                      help="overwrite this edited view with the fresh render; its edit is lost (repeatable)")
     ren.add_argument("--dry-run", action="store_true", help="report what would be written, but write nothing")
     ren.add_argument("--no-git", action="store_true",
-                     help="only for a scratch tree: don't consult git, and write no status block")
+                     help="only for a scratch tree: don't consult git")
     ren.set_defaults(func=cmd_render)
 
     _add_queue_commands(sub)

@@ -8,7 +8,6 @@ from memtoad import gitscope, layout, model
 
 # Files and kinds that live in one root only, in Hybrid. The queue, the render manifest and carried/ exist in both.
 HYBRID_LOCAL_FILES = (model.STATE_FILE, "misses.md", "session_context.md")
-HYBRID_TRACKED_FILES = ("reviews.json",)
 HYBRID_TRACKED_DIRS = ("decisions", "lessons", "goals")
 LOCAL_2_0_FILE = "session_context.md"  # the one 2.0 file Hybrid ignored
 
@@ -100,10 +99,6 @@ def check_placement(diary: layout.Diary) -> None:
                 if os.path.exists(path):
                     diary.error(path, "belongs in local/: in Hybrid it is local")
         elif diary.mode == "hybrid":
-            for name in HYBRID_TRACKED_FILES:
-                path = os.path.join(root.path, name)
-                if os.path.exists(path):
-                    diary.error(path, "belongs in records/: in Hybrid it is tracked")
             for subdir in HYBRID_TRACKED_DIRS:
                 for path in _files(os.path.join(root.path, subdir)):
                     diary.error(path, "belongs in records/: in Hybrid it is tracked")
@@ -146,13 +141,11 @@ def check_relations(diary: layout.Diary, by_id: dict) -> None:
 def _check_quote(diary: layout.Diary, row: dict, where: str) -> None:
     if row.get("found_by") in model.MIGRATION_FOUND_BY:
         source = row.get("source")
-        name = source.get("file") if isinstance(source, dict) else None
-        if diary.mode == "hybrid" and isinstance(name, str) and os.path.basename(name) == LOCAL_2_0_FILE:
+        if diary.mode == "hybrid" and isinstance(source, str) and os.path.basename(source) == LOCAL_2_0_FILE:
             diary.error(where, f"comes from a local 2.0 file ({LOCAL_2_0_FILE}), so it belongs in the local queue")
         return
     evidence = row.get("evidence")
-    if not isinstance(evidence, str) or not evidence.strip() or row.get("state") == "open":
-        return  # an open row's evidence must be in a tracked record, which check already requires
-    scopes = {r.root.scope for r in diary.records if evidence in r.searchable_text()}
-    if scopes == {"local"}:
+    if not isinstance(evidence, str) or not evidence.strip():
+        return
+    if {r.root.scope for r in diary.records if evidence in r.searchable_text()} == {"local"}:
         diary.error(where, "a tracked row quotes local text")

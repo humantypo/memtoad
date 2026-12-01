@@ -1,12 +1,10 @@
-"""`memtoad check` (design §4.10): validate records and queues, and reopen dismissed rows whose texts changed.
-
-Reopening is the only write `check` makes, and a queue file is rewritten only when one of its rows reopens.
-The mode and scope rules (§4.11) are in scope.py.
+"""`memtoad check` (design §4.10): validate records and queues. It writes nothing. The mode and scope rules (§4.11) are in
+scope.py.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from memtoad import fmt, layout, model, scope
 
@@ -14,8 +12,6 @@ from memtoad import fmt, layout, model, scope
 @dataclass
 class Report:
     diary: layout.Diary
-    reopened: list = field(default_factory=list)  # (queue path, row id, reason)
-    held_back: bool = False  # rows should reopen, but errors elsewhere kept check from writing
     scope_note: str = ""  # whether git verified the mode and the scope of every file
 
     @property
@@ -82,7 +78,6 @@ def _check_supersedes(diary: layout.Diary, by_id: dict) -> None:
 
 def _check_queues(diary: layout.Diary, by_id: dict) -> None:
     seen_ids = {}
-    open_keys = {}
     for queue in diary.queues:
         for position, row in enumerate(queue.rows):
             label = row.get("id") if isinstance(row, dict) and isinstance(row.get("id"), str) else f"row {position + 1}"
@@ -107,23 +102,13 @@ def _check_queues(diary: layout.Diary, by_id: dict) -> None:
                 elif target.kind in model.NOT_TARGETS:
                     diary.error(where, f"names {name!r}, a {target.kind} record, which can't be a target")
 
-            if row.get("state") == "open":
-                key = (model.row_value(row, "subject"), model.row_value(row, "by"))
-                if key in open_keys:
-                    diary.error(where, f"another open row covers the same override: {open_keys[key]}")
-                else:
-                    open_keys[key] = where
-
             _check_evidence(diary, queue, row, where)
-
-        if all(isinstance(r, dict) and not model.validate_row(r) for r in queue.rows):
-            if queue.raw != canonical_queue(queue.rows):
-                diary.warning(queue.path, "not in canonical form (sorted keys, two-space indent, rows by number)")
 
 
 def _check_evidence(diary: layout.Diary, queue: layout.Queue, row: dict, where: str) -> None:
-    """Evidence quotes text from the row's own scope (§4.2). Migration rows are accepted on their provenance."""
-    if row.get("found_by") in model.MIGRATION_FOUND_BY:
+    """Evidence quotes text from the row's own scope (§4.2). Migration rows are accepted on their provenance, and an
+    owner's row holds the owner's own words; scope.py keeps both from bringing local text into a tracked queue."""
+    if row.get("found_by") in (*model.MIGRATION_FOUND_BY, "owner"):
         return
     evidence = row.get("evidence")
     if not isinstance(evidence, str) or not evidence.strip():
@@ -144,36 +129,7 @@ def canonical_queue(rows) -> str:
     return fmt.dumps(ordered) + "\n"
 
 
-def _reopen(diary: layout.Diary, by_id: dict, report: Report, write: bool) -> None:
-    open_keys = {(model.row_value(r, "subject"), model.row_value(r, "by"))
-                 for q in diary.queues for r in q.rows if isinstance(r, dict) and r.get("state") == "open"}
-    for queue in diary.queues:
-        changed = False
-        for row in queue.rows:
-            if not isinstance(row, dict) or row.get("state") != "dismissed" or model.validate_row(row):
-                continue
-            hashes = model.row_value(row, "hashes")
-            moved = []
-            for name in model.named_ids(row):
-                record = by_id.get(name)  # a missing record is already an error from _check_queues
-                if record is not None and record.text_hash != hashes.get(name):
-                    moved.append(f"the text of {name} changed")
-            if not moved:
-                continue
-            key = (model.row_value(row, "subject"), model.row_value(row, "by"))
-            if key in open_keys:
-                diary.error(f"{queue.path} {row['id']}",
-                            "should reopen (" + "; ".join(moved) + "), but another open row covers the same override")
-                continue
-            row["state"] = "open"
-            open_keys.add(key)
-            changed = True
-            report.reopened.append((queue.path, row["id"], "; ".join(moved)))
-        if changed and write:
-            fmt.write_text(queue.path, canonical_queue(queue.rows))
-
-
-def run(diary_path: str, write: bool = True, use_git: bool = True) -> Report:
+def run(diary_path: str, use_git: bool = True) -> Report:
     """`use_git=False` is for a scratch tree, which the surrounding repository's ignore rules say nothing about."""
     diary = layout.load(diary_path)
     report = Report(diary)
@@ -183,9 +139,4 @@ def run(diary_path: str, write: bool = True, use_git: bool = True) -> Report:
     scope.check_relations(diary, by_id)
     _check_supersedes(diary, by_id)
     _check_queues(diary, by_id)
-    # Rows that should reopen are always reported. They are written only when the diary has no errors,
-    # so check never rewrites a queue in a diary it can't fully read (§4.2).
-    has_errors = bool(report.errors)
-    _reopen(diary, by_id, report, write and not has_errors)
-    report.held_back = has_errors and bool(report.reopened)
     return report

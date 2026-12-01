@@ -98,9 +98,3 @@ def committed(path: str, top: str) -> list:
         return []
     return _split(_run(["ls-tree", "-r", "-z", "--name-only", "HEAD", "--", path], top).stdout)
 
-
-def show(path: str, top: str):
-    """A file's bytes in the last commit, or None when the last commit doesn't have it."""
-    if path not in committed(path, top):
-        return None
-    return _run(["show", f"HEAD:{path}"], top).stdout

@@ -25,7 +25,8 @@ then both reviewers checked that reading and the revision, for up to three confi
 | **2** | Same features; no positive status; the existing three diary files generated instead of a new briefing file; measurements as gates on *switching features on* | Review 2, which also answered the owner's open questions about the project as a whole. Both reviewers independently called it overbuilt, said a chroma store must not be the source of truth, said memtoad must not own vendor memory, and said memory must be readable by any model. **The owner re-scoped to a portable core** |
 | **3** | Markdown records as the source; generated views; a blocking list; a deterministic linter; a freshness watermark; three-way view protection; a review pack; search and the hook deferred | Review 3. The direction was agreed. The new consistency machinery was found underspecified (the blocking list wasn't stored data; the watermark and hash were undefined), and several claims were bigger than the mechanisms. **The owner chose two stages, and "restate and supersede" for partial overrides** |
 | **4** | 3.0a: records, a simple renderer, capture, a **tracked override queue**, a pack that includes it, precedence stated, a miss log. 3.0b: each other feature built only when the miss log triggers it | Review 3's confirmation rounds converged: **32 of 32 findings agreed by both reviewers**. Six small issues from the last round were fixed afterwards without review (§4). Starting to build raised five questions the design didn't answer: the code, tracking modes, levels at migration, the skills, and the release path |
-| **5** (current) | Revision 4 plus: a standard-library `memtoad` tool that checks, renders, packs and migrates, using strict JSON front matter; local scope by tracking mode (two roots, a queue per scope, one row per override across queues); a migration with a line-by-line coverage check and a record-by-record shadow check; `/tidy` retired; a commit hook that needs a committer stamp | Leanings run 1: 22 of 24 findings agreed. The reviewers first cut the leanings back to Shared-only. **The owner put local scope back, because existing Hybrid and Private installs must migrate without losing information,** and made that no-loss requirement explicit. The owner also chose JSON and retired `/tidy`. Run 2, on the fixes: 16 of 16 agreed; GPT called it converged; Grok's three last issues were fixed without review (§4) |
+| **5** | Revision 4 plus: a standard-library `memtoad` tool that checks, renders, packs and migrates, using strict JSON front matter; local scope by tracking mode (two roots, a queue per scope, one row per override across queues); a migration with a line-by-line coverage check and a record-by-record shadow check; `/tidy` retired; a commit hook that needs a committer stamp | Leanings run 1: 22 of 24 findings agreed. The reviewers first cut the leanings back to Shared-only. **The owner put local scope back, because existing Hybrid and Private installs must migrate without losing information,** and made that no-loss requirement explicit. The owner also chose JSON and retired `/tidy`. Run 2, on the fixes: 16 of 16 agreed; GPT called it converged; Grok's three last issues were fixed without review (§4) |
+| **6** (current) | A cut. Dropped: text hashes and reopening; one-row-per-override keys; applied rows as history; edit tracing in views; the status block; the committer stamp; pinned and incremental packs with a review log; the reason check; the `objective` commands; line-hash seeds; `--tracking`; canonical-form warnings; the session self-report. Migration, the record format and local scope are frozen | The owner, at the halfway point: "make sure we are not adding infrastructure for the sake of infrastructure". A complexity review (43 of 44 findings agreed; Grok converged, GPT not) answered "partly yes". **The owner chose the trimmed 3.0a** over a smaller 2.1, accepted that a dismissal stays dismissed and that a change settled on the spot gets no row, and accepted the rest |
 
 ## 2. Alternatives rejected, and why
 
@@ -52,10 +53,21 @@ Don't reintroduce these without new evidence that answers the reason given.
 | Comparing the shadow render view against view | A 3.0 view can't equal 2.0 startup, because Index lines replace digests. The check compares record by record instead |
 | A per-record level question in session-historian | A ritual. A new record is `detail` unless the owner says it is a principle |
 | Live-migrating this repo's diary as a second pilot | It adds a second format during development and wouldn't count toward exit. It is a shadow check and a test fixture instead |
-| Per-queue row uniqueness in Hybrid | It shows one override twice, and closing one row leaves the other open: the follow-through failure again. The key is global across queues, and the row stays where it was first written |
-| Copying a converted compaction flag into a `carried` record for its evidence | It double-counts the line and shows sorted text as "not yet sorted". Migration rows carry `source` provenance instead |
+| Per-queue row uniqueness in Hybrid | It shows one override twice, and closing one row leaves the other open: the follow-through failure again. The key is global across queues, and the row stays where it was first written **Reversed in revision 6** (below). |
+| Copying a converted compaction flag into a `carried` record for its evidence | It double-counts the line and shows sorted text as "not yet sorted". Migration rows carry `source` provenance instead **Reversed in revision 6:** a flag line is carried like any other text and is also a row. With no line reclassified there is nothing to double-count; carried text is sorted by the owner anyway. |
 | `/tidy` as a second place to work the queue | It duplicates startup. `/tidy` is retired |
-| A hook that passes when any tracked diary file is staged | A git hook can't see ignored files, so in Private mode it blocks every code commit, and a stale diary change satisfies it. It is replaced by the committer stamp matched against `git write-tree` |
+| A hook that passes when any tracked diary file is staged | A git hook can't see ignored files, so in Private mode it blocks every code commit, and a stale diary change satisfies it. It is replaced by the committer stamp matched against `git write-tree` **Reversed in revision 6:** 2.0's rule is kept, and passes when git ignores the whole diary, which is the bug. The stamp proved only that a command ran. |
+| A much smaller "2.1": the 2.0 files, one queue, and a one-time Markdown export | Both reviewers leaned to it. The export is a second copy of text the store keeps changing, which is the consistency problem 3.0 removes. The owner chose the trimmed 3.0a |
+| Text hashes on rows, and reopening a dismissed row by itself | Never needed, and a body-only hash missed the changes that matter (`supersedes`, `retired`). A dismissal is the owner's act |
+| One row per override, with keys unique in any state and across queues | It silently swallowed new evidence. Every finding is a row; duplicates are grouped. This reverses "per-queue row uniqueness" above: shown twice is a nuisance, suppressed is a loss |
+| One tracked queue in Hybrid, or a mode read from whether the state file is ignored | Proposed by the author as a simplification. It would leak or drop a local override, and can't tell Hybrid from Private |
+| Applied rows as history, and label rows | Front matter and git hold it |
+| Block markers and hashes in views, "keep the edit", the last committed manifest | No view had ever been edited. Show the difference; take or abort |
+| A status block in `CLAUDE.md` and `AGENTS.md` | Never measured. They point at the views |
+| A committer stamp | It proved only that a command ran. One hook rule fixes the Private bug |
+| `--since`, `--worktree`, a review log and content hashes for packs | git holds the baseline |
+| A free-text miss log | The tags are what §5.2 counts |
+| Merging the shadow comparison into the migrator's verification | A bug in the ledger could bless itself |
 | Building everything behind switches ("gates on enabling, not building") | Switches limit harm, not build and maintenance cost. "Solo does not make a larger design cheaper, it only hides the cost" (Grok). Replaced by build order: 3.0a, then evidence |
 
 ## 3. Lessons
@@ -99,7 +111,17 @@ These are general lessons for memtoad's own diary and for anyone designing with 
     The owner's requirement, lossless migration of existing installs, decided it. Once stated, that requirement became
     a promise (§3) and an exit criterion, not a reason to drop safeguards.
 
+15. **Reviews that look for holes add machinery.** Each build step's review found real holes, and each fix added rules.
+    Nobody asked what could go until the owner did. At a fixed point, review for cuts, with the evidence for each
+    mechanism beside its cost.
+16. **The author's simplifications need review as much as the features.** Three of the author's proposed cuts were unsafe.
+
 ## 4. Review status
+
+- **Revision 6:** the complexity review in `docs/mom/20261130-153256-memtoad-3-0-complexity-review/` gave verdicts on
+  the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** three fixes after its last round (listed in
+  the review's §9), and the rewrite of the design into revision 6. The items below are the record of what was unreviewed
+  until then; where they differ from the design, the design governs.
 
 - **Revision 4:** 32 of 32 findings agreed by both reviewers. Five fixes made after its final round were never
   reviewed:
@@ -203,30 +225,25 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 - **Exit criterion 5 of 3.0a** (design §5.1) calls for a cross-model review of a real pack at the end of the pilot.
   Review all of these then, or sooner if implementation shows a problem.
 
-## 5. Where to start building 3.0a
+## 5. Build order
 
-A suggested order: each step is usable and testable on its own.
+Steps 1 to 6 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
+the renderer; the queue and its actions. They were then cut back to revision 6. What is left:
 
-1. **The `memtoad` package skeleton,** with the strict-JSON record and queue formats and `memtoad check` (design
-   §4.1, §4.2, §4.10).
-2. **The lossless export and the coverage check:** from a 2.0 diary, and from a `memstore export` file, to a scratch
-   tree, with the fixtures (§4.8 steps 1 and 3).
-3. **Label conversion and queue seeding,** with the "same set out of force" check, compaction flags, collisions and
-   tracked-first order (§4.8 step 2).
-4. **Two roots and the mode rules,** with the sentinel test (§4.11).
-5. **The renderer:** the three views and the status block, one manifest per root, and the three choices (§4.4).
-6. **The queue's startup display and actions** (§4.2, §4.12).
-7. **session-historian changes:** the capture procedures, owner rows, objective proposals, the render at the end of a
-   run, and the miss-log self-report (§4.3, §4.9).
-8. **committer, the stamp and the hook,** with the tests for each mode (§4.12).
-9. **`memtoad pack`** and `reviews.json` (§4.6).
-10. **Bootstrap:** the three modes, and the precedence instruction (§4.7, §4.11). Retire `/tidy`.
-11. **The shadow check** on Install B, Install A and this repo, then the level sitting (§4.8 steps 4 and 5).
-12. **The cut-over:** write a verified tree into the diary, decide where the 2.0 originals live, stop the 2.0 skills,
-    and do the first render, all as one step. Before copying anything, add the `local/` ignore rule and verify it with
-    `git check-ignore`. Never move an ignored file to a path git doesn't ignore. This repo is Hybrid and has no
-    `diary/local/` rule yet, so until one is added it would read as Shared and `check` would stop on its `local/`. The
-    `CLAUDE.md` Project Memory links point at `diary/session_context.md`, but in Hybrid and Private that view is under
-    `diary/local/`.
+7. **session-historian:** capture (§4.3), with `memtoad queue add` for its rows (next id across queues, an exact
+   repeat of an open row refused, and `check`'s evidence and scope rules before it is written), the state record, the render, and the miss
+   log's tagged lines (§4.9).
+8. **The hook's one added rule,** and the committer skill (§4.12). Decide first: in Hybrid, a session that changes only
+   local state stages nothing tracked under `diary/`, so 2.0's rule would deny its code commit. 2.0 avoided that by
+   always editing the `Last full review:` line, which 3.0 doesn't have.
+9. **`memtoad pack`** (§4.6).
+10. **Bootstrap** (§4.12), the pointers in `CLAUDE.md` and `AGENTS.md`, and `/tidy`'s retirement.
+11. **The shadow comparison script** on Install A, Install B and this repo, then the level sitting (§4.8). Each install's
+    undated lessons that another install dates get that date.
+12. **The cut-over:** write a verified tree into the diary, put the originals where the views won't be, stop the 2.0 skills,
+    and do the first render, as one step. First add the `local/` ignore rule and verify it with `git check-ignore`; this
+    repo is Hybrid and has none yet. Never move an ignored file to a path git doesn't ignore. Gate: every override the
+    owner listed is an open row, and an empty list is their explicit statement. The Project Memory links in `CLAUDE.md`
+    need the session view's path.
 
-Tests come with each step. The pilot begins once the shadow check has been reviewed.
+Tests come with each step. The pilot begins after the cut-over on Install B.

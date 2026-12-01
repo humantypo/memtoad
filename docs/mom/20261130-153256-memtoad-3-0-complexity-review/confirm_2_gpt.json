@@ -1,0 +1,253 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "rejected_justified",
+      "comment": "The stale-list incident is no longer used as evidence for the full views. The separate scale/readability rationale is a plausible pilot need for views, while surrounding mechanisms were reduced."
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "The retained minimal action layer has a non-hash rationale and specifies reconciliation by durable record relations; the missing restate/retire crash tests are explicitly scheduled before use."
+    },
+    {
+      "id": "grok:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F10",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F11",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F12",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "The new table is much improved, but it still does not explicitly give a verdict for every listed build-time change. In particular, the history's separate change making row IDs unique across queues has no clear verdict; broad rows about fields or one-open-row keys do not decide that invariant."
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "The author correctly presents the weaker dismissal promise as an owner decision and adds an edit-time prompt covering text and force-relevant fields, rather than claiming the gap is eliminated."
+    },
+    {
+      "id": "gpt:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F6",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "B4a fixes suppression by settled rows, but does not say what happens when new evidence collides with an already open row. The required one-open-row rule still suppresses a second source unless its provenance/evidence is appended to the open row; neither B4a nor B13 specifies that append."
+    },
+    {
+      "id": "gpt:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F8",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "N4 restores a named-commit self-contained pack and full in-force records, but omits the finding's requested relevant dismissed rows. It also does not expressly say that row provenance is included, although it is needed for the pack to be self-contained."
+    },
+    {
+      "id": "gpt:F9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F10",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F11",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F12",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F13",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F14",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F15",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "The proposed replacement correctly removes settled-row suppression. It does not, however, resolve the separate open-row provenance collision left by gpt:F6."
+    },
+    {
+      "id": "r1-gpt:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [
+    {
+      "quote": "**The cost difference from here:** 3.0a's core is built and tested. What remains is the trims above, a small step 7, a short pack, a short bootstrap, the one-shot comparison and the cut-over. 2.1 plus an export is also unbuilt.",
+      "issue": "This uses already-built code and tests as a reason favoring trimmed 3.0a over the alternative, contrary to the brief's explicit instruction that code already written is not a reason to keep anything. It reintroduces sunk-cost bias into the final recommendation.",
+      "severity": "major"
+    }
+  ],
+  "overall": "not_converged",
+  "summary": "Most findings were understood and reflected in the proposed change list. However, the seed/open-row collision still drops additional provenance, the simplified pack omits relevant dismissed-row context, and the claimed exhaustive unreviewed-change verdict table still has at least one unaddressed invariant; the final alternative comparison also relies on sunk cost."
+}

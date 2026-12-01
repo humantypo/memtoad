@@ -77,12 +77,6 @@ def decode(data: bytes) -> str:
 
 def parse_record(data: bytes):
     """Split a record file into (front matter dict, body str). The body is returned exactly as stored."""
-    meta, _front, body = parse_record_raw(data)
-    return meta, body
-
-
-def parse_record_raw(data: bytes):
-    """Like parse_record, plus the front matter text as stored, for the canonical-form check."""
     text = decode(data)
     if not text.startswith(DELIM + "\n"):
         raise FormatError("line 1 must be exactly '---'")
@@ -103,21 +97,15 @@ def parse_record_raw(data: bytes):
     meta = loads(front)
     if not isinstance(meta, dict):
         raise FormatError("front matter must be a JSON object")
-    return meta, front, body
+    return meta, body
 
 
 def emit_record(meta: dict, body: str) -> str:
     return f"{DELIM}\n{dumps(meta)}\n{DELIM}\n{body}"
 
 
-def text_hash(body: str) -> str:
-    """A record's text hash: its body only, so front-matter changes never count as a change of text (§4.1)."""
-    return "sha256:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
-
-
-def is_canonical_front(meta: dict, front: str) -> bool:
-    """Canonical is a formatting rule only: the fields as written, with sorted keys and two-space indent."""
-    return front == dumps(meta) + "\n"
+def text_hash(text: str) -> str:
+    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _file_mode(path) -> int:

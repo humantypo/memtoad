@@ -1,0 +1,190 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Capture-on-edit is named as the producer, but only for body text and without saying how a hand edit is noticed; residual hole is at least disclosed as the weaker promise."
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Wrong evidence citation was dropped. Keeping full views for the pilot is a judgment call, but 270 files and other-lab readers needing a file is a real operational reason, not sunk cost."
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Corrected the non sequitur and kept one reconcilable command layer, which is the finding's allowed alternative; step-6 writes get an explicit keep with a new reason."
+    },
+    {
+      "id": "grok:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "§4 is now a real loss table against hard requirements, with restored items listed separately. Last-committed-manifest is explained in B10 rather than in that table."
+    },
+    {
+      "id": "grok:F9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F10",
+      "interpretation_correct": "partly",
+      "resolution": "adequate",
+      "comment": "Stamp is cut as asked, but the suggested replacement was no hook in Private and 2.0's rule in Shared/Hybrid. The author treated 'session state ignored' as covering Hybrid too, which the finding did not claim and which is not the 2.0 Private bug."
+    },
+    {
+      "id": "grok:F11",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F12",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Quote-must-occur in the named 2.0 file is a sufficient fingerprint; a changed line fails closed."
+    },
+    {
+      "id": "gpt:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Did not keep a narrow invalidation rule; framing it as the owner's weaker promise is justified by Never evidence and the broken as-built hash. N1 only partly covers the hole (body edits, not force fields)."
+    },
+    {
+      "id": "gpt:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Dismissed/applied swallowing is fixed. Append-provenance onto an already-open tracked row is still unspecified, so Hybrid local evidence can still be omitted from the shown row; the override itself would still be visible."
+    },
+    {
+      "id": "gpt:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F10",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F11",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Keep-without-hashes and reconcilable rerun match the finding. Present-tense test coverage in the B3 cell overstates what the author said still needs adding for restate/retire."
+    },
+    {
+      "id": "gpt:F12",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F13",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": "Scope/leak half kept; dropping existence is justified by owner-spoken evidence and owner review before settle."
+    },
+    {
+      "id": "gpt:F14",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F15",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [
+    {
+      "quote": "the hook gets one rule: it enforces nothing when git ignores the diary's session state, which covers Private and Hybrid. Shared keeps the 2.0 rule.",
+      "issue": "New unreviewed hook policy. Hybrid tracks decisions/lessons; the 2.0 failure is that a hook cannot see a fully ignored diary (Private). Grouping Hybrid with Private on 'session state ignored' is the same one-bit collapse gpt:F2 rejected for mode, and §4's 'It never worked there' is false for Hybrid.",
+      "severity": "major"
+    },
+    {
+      "quote": "Hook enforcement in Hybrid and Private (N3) | No. It never worked there",
+      "issue": "Give-up table repeats the false Hybrid claim, which biases the owner toward a broader cut than either reviewer asked for.",
+      "severity": "major"
+    },
+    {
+      "quote": "Records are written first and each action can be rerun, which tests cover for a crash between the writes and for an error after them.",
+      "issue": "Conflicts with the author's gpt:F11 note that crash-rerun coverage exists for supersede and still has to be added for restate and retire.",
+      "severity": "minor"
+    },
+    {
+      "quote": "Capture also asks the question when an existing record's text is *edited*, so an edit can raise an override again (B4)",
+      "issue": "Partial B4 replacement watches body text only, not supersedes/retired (the fields gpt:F5 showed can invalidate a dismissal), and never says who detects a hand edit of a record file.",
+      "severity": "minor"
+    }
+  ],
+  "overall": "not_converged",
+  "summary": "Findings were read correctly and the keep/cut table is largely fixed: evidence is split, seeding and the local queue are restored, shadow stays independent, and §4/§6 are honest about promises. Convergence is blocked by a new unreviewed N3 rule that disables Hybrid hook enforcement on the false claim that it never worked there, plus smaller overclaims about B3 tests and N1 covering only body edits."
+}

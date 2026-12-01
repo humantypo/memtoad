@@ -1,9 +1,9 @@
-"""`memtoad queue` and `memtoad objective`: show the override queue, and carry out what the owner decided about a row
-(design §4.2, §4.5, §4.12).
+"""`memtoad queue`: show the override queue, and carry out what the owner decided about a row (design §4.2, §4.12).
 
-The actions do the bookkeeping a prompt can't do reliably: text hashes, keys unique across queues, front matter. They
-never write a rule's text, and every reason comes from the caller. Each action is a transaction: the diary must pass
-`check` before, and still pass it after, or every byte is put back.
+Settling a row changes a record and a queue file, which must agree. So each action needs a diary that passes `check`,
+writes the record before the queue, runs `check` again, and puts every byte back on an error. After a crash in between,
+the row is still open and rerunning finishes it. The tool never writes a rule's text, and every reason comes from the
+caller.
 """
 
 from __future__ import annotations
@@ -11,12 +11,6 @@ from __future__ import annotations
 import os
 
 from memtoad import check, fmt, model, render
-
-# A reason shorter than this can match local text by chance ("no", "gone"), so the leak check skips it.
-MIN_LEAK = 12
-# So is one local phrase inside a longer reason, from this many words in a row.
-LEAK_WORDS = 5
-
 
 class QueueError(Exception):
     """The action was refused, and nothing was written."""
@@ -27,21 +21,19 @@ class QueueError(Exception):
 class _Work:
     """The diary, checked, with one open row to work on."""
 
-    def __init__(self, diary_path, row_id=None):
-        # Dismissed rows whose texts changed are reopened in memory, so they can be worked; nothing is written yet.
-        report = check.run(diary_path, write=False)
+    def __init__(self, diary_path, row_id):
+        report = check.run(diary_path)
         if report.errors:
             raise QueueError("the diary has errors; fix them first:\n" + _errors(report))
         self.path, self.diary = diary_path, report.diary
         self.by_id = {r.id: r for r in self.diary.records}
         self.saved = {}
-        if row_id is None:
-            return
+        self.row = None
         for q in self.diary.queues:
             for row in q.rows:
                 if row.get("id") == row_id:
                     self.queue, self.row = q, row
-        if not hasattr(self, "row"):
+        if self.row is None:
             raise QueueError(f"no row {row_id} in any queue")
         if self.row["state"] != "open":
             raise QueueError(f"{row_id} is {self.row['state']}, not open")
@@ -62,34 +54,10 @@ class _Work:
             raise QueueError(f"{self.row['id']} has no subject: name the subject first")
         return self.rule(self.get("subject"))
 
-    def claim_key(self, subject, by):
-        """One row per override, in any state and any queue (§4.2)."""
-        for q in self.diary.queues:
-            for row in q.rows:
-                if row is not self.row and model.row_value(row, "subject") == subject \
-                        and model.row_value(row, "by") == by:
-                    raise QueueError(f"{row['id']} already covers this override ({row['state']})")
-        self.row["subject"], self.row["by"] = subject, by
-
     def settle(self, state, outcome=None, reason=None):
         self.row["state"], self.row["outcome"] = state, outcome
         if reason is not None:
             self.row["reason"] = reason
-        self.row["hashes"] = {i: self.by_id[i].text_hash for i in model.named_ids(self.row)}
-
-    def no_local_text(self, reason, record=None):
-        """A reason that goes into a tracked file may not be text that only local records hold (§4.11)."""
-        into_tracked = self.queue.root.scope == "tracked" or (record is not None and record.root.scope == "tracked")
-        if not into_tracked:
-            return
-        words = reason.split()
-        phrases = [" ".join(words[i:i + LEAK_WORDS]) for i in range(len(words) - LEAK_WORDS + 1)]
-        if len(reason.strip()) >= MIN_LEAK:
-            phrases.append(" ".join(words))
-        texts = [(r.root.scope, " ".join(r.searchable_text().split())) for r in self.diary.records]
-        for phrase in phrases:
-            if {scope for scope, text in texts if phrase in text} == {"local"}:
-                raise QueueError(f"the reason holds local text ({phrase!r}), and it would go into a tracked file")
 
     def write(self, path, text):
         if path not in self.saved:
@@ -102,9 +70,8 @@ class _Work:
         try:
             for record in records:
                 self.write(record.path, fmt.emit_record(record.meta, record.body))
-            if hasattr(self, "row"):
-                self.write(self.queue.path, check.canonical_queue(self.queue.rows))
-            report = check.run(self.path, write=False)
+            self.write(self.queue.path, check.canonical_queue(self.queue.rows))
+            report = check.run(self.path)
         except BaseException:
             _restore(self.saved)
             raise
@@ -142,7 +109,7 @@ def _successor(diary_path, row_id, by, outcome):
         raise QueueError("a record can't supersede itself")
     if by not in {r.id for r in render.in_force(work.diary.records)}:
         raise QueueError(f"{by} isn't in force")
-    work.claim_key(subject.id, by)
+    work.row["by"] = by
     changed = []
     supersedes = model.field_value(record.meta, "supersedes")
     if subject.id not in supersedes:
@@ -172,7 +139,6 @@ def retire(diary_path, row_id, date, reason):
         raise QueueError("the date must be YYYY-MM or YYYY-MM-DD")
     work = _Work(diary_path, row_id)
     subject = work.subject()
-    work.no_local_text(reason, subject)
     retired = {"date": date, "reason": reason}
     changed = []
     if subject.meta.get("retired") is None:
@@ -187,10 +153,9 @@ def retire(diary_path, row_id, date, reason):
 
 
 def dismiss(diary_path, row_id, reason):
-    """Not an override. The row reopens when a record it names changes."""
+    """Not an override. It stays dismissed; a new finding is a new row."""
     reason = _reason(reason)
     work = _Work(diary_path, row_id)
-    work.no_local_text(reason)
     work.settle("dismissed", None, reason)
     work.commit()
 
@@ -203,33 +168,8 @@ def name(diary_path, row_id, subject):
     work.rule(subject)
     if subject == work.get("by"):
         raise QueueError("a record can't override itself")
-    work.claim_key(subject, work.get("by"))
-    work.row["suspects"] = []
+    work.row["subject"], work.row["suspects"] = subject, []
     work.commit()
-
-
-def _proposal(diary_path, rec_id, accept):
-    work = _Work(diary_path)
-    record = work.by_id.get(rec_id)
-    if record is None:
-        raise QueueError(f"{rec_id!r} doesn't exist")
-    if record.kind != "objective":
-        raise QueueError(f"{rec_id!r} isn't an objective")
-    proposed = record.meta.get("proposed_status")
-    if not proposed:
-        raise QueueError(f"{rec_id!r} has no proposed status")
-    if accept:
-        record.meta["status"] = proposed["to"]
-    record.meta["proposed_status"] = None
-    work.commit(record)
-
-
-def confirm(diary_path, rec_id):
-    _proposal(diary_path, rec_id, True)
-
-
-def reject(diary_path, rec_id):
-    _proposal(diary_path, rec_id, False)
 
 
 # ------------------------------------------------------------------------------------------------ the listing
@@ -243,7 +183,7 @@ def build(diary_path, date=None):
     override must never disappear because something else is wrong."""
     if date is not None and not model.valid_date(date):
         raise QueueError("--date must be YYYY-MM-DD")
-    report = check.run(diary_path, write=False)
+    report = check.run(diary_path)
     diary = report.diary
     by_id = {}
     for r in diary.records:
@@ -257,7 +197,6 @@ def build(diary_path, date=None):
         out += [f"  {r.name}/queue.json can't be read, so rows may be missing below" for r in unread]
         out.append("")
 
-    pending = {row_id: why for _path, row_id, why in report.reopened}
     open_rows, broken = [], []
     for q in diary.queues:
         for row in q.rows:
@@ -265,11 +204,16 @@ def build(diary_path, date=None):
                 broken.append((q, row))
             elif row["state"] == "open":
                 open_rows.append((q, row))
+    # Rows about one subject stand together, in the order the first of them was found.
     open_rows.sort(key=lambda qr: model.row_number(qr[1]["id"]))
+    first = {}
+    for _q, row in open_rows:
+        first.setdefault(model.row_value(row, "subject") or row["id"], model.row_number(row["id"]))
+    open_rows.sort(key=lambda qr: first[model.row_value(qr[1], "subject") or qr[1]["id"]])
     n = len(open_rows)
     out.append(f"OVERRIDE QUEUE: {n or 'no'} open row{'s' * (n != 1)}")
     for q, row in open_rows:
-        out += ["", *_row_lines(diary, by_id, q, row, pending)]
+        out += ["", *_row_lines(diary, by_id, q, row)]
     for q, row in broken:
         out += ["", f"A row in the {q.root.scope} queue that check can't read:", "  " + fmt.dumps(row).replace("\n", "\n  ")]
 
@@ -280,8 +224,7 @@ def build(diary_path, date=None):
         out += ["", "STATUS PROPOSALS"]
         for r in proposed:
             p = r.meta["proposed_status"]
-            out += [f"  {r.id}: {render.goal_text(r)}", f"    {r.meta.get('status')} (proposed: {p['to']}, {p['date']})",
-                    f"    memtoad objective confirm {r.id}", f"    memtoad objective reject {r.id}"]
+            out += [f"  {r.id}: {render.goal_text(r)}", f"    {r.meta.get('status')} (proposed: {p['to']}, {p['date']})"]
     rest = [r for r in objectives if r not in proposed]
     if rest:
         out += ["", "OBJECTIVES"] + [f"  {r.id} [{r.meta.get('status')}]: {render.goal_text(r)}" for r in rest]
@@ -301,7 +244,7 @@ def _where(diary, by_id, rec_id):
     return f"{rec_id} — {render.title(record)} ({rel})"
 
 
-def _row_lines(diary, by_id, q, row, pending):
+def _row_lines(diary, by_id, q, row):
     row_id, subject, by = row["id"], model.row_value(row, "subject"), model.row_value(row, "by")
     lines = [f"{row_id} ({q.root.scope} queue, found by {row['found_by']})"]
     if subject is None:
@@ -313,13 +256,10 @@ def _row_lines(diary, by_id, q, row, pending):
             lines.append("  it is already out of force: repeat what put it out of force to settle the row, or dismiss it")
     lines.append(f"  overridden by: {_where(diary, by_id, by) if by else 'no record yet'}")
     source = model.row_value(row, "source")
-    lines.append("  evidence" + (f" (2.0 {source['file']}:{source['line']})" if source else "") + ":")
+    lines.append("  evidence" + (f" (from 2.0's {source})" if source else "") + ":")
     lines += ["    > " + line for line in row["evidence"].split("\n")]
     if model.row_value(row, "opened_at"):
         lines.append(f"  known since after commit {row['opened_at'][:12]}")
-    if model.row_value(row, "reason"):
-        why = f" ({pending[row_id]})" if row_id in pending else ""
-        lines.append(f"  reopened{why}; dismissed before because: {row['reason']}")
     lines.append("  actions:")
     if subject is None:
         lines += [f"    name the subject:  memtoad queue name {row_id} --subject ID"]

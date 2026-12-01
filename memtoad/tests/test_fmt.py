@@ -49,14 +49,6 @@ class RecordFormat(unittest.TestCase):
         with self.assertRaises(ValueError):
             fmt.dumps({"x": float("nan")})
 
-    def test_text_hash_covers_the_body_only(self):
-        a = fmt.parse_record(b'---\n{"id": "x", "level": "detail"}\n---\nSame text.\n')
-        b = fmt.parse_record(b'---\n{"id": "x", "level": "principle"}\n---\nSame text.\n')
-        c = fmt.parse_record(b'---\n{"id": "x", "level": "detail"}\n---\nSame text!\n')
-        self.assertEqual(fmt.text_hash(a[1]), fmt.text_hash(b[1]))
-        self.assertNotEqual(fmt.text_hash(a[1]), fmt.text_hash(c[1]))
-        self.assertRegex(fmt.text_hash(a[1]), r"^sha256:[0-9a-f]{64}$")
-
 
 if __name__ == "__main__":
     unittest.main()
