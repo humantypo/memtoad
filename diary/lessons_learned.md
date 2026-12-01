@@ -8,6 +8,22 @@ heading like a decision, never deleted.
 
 ---
 
+## trial-a-skill-with-a-fresh-agent (November 30, 2026)
+
+**Rule**: Before shipping a skill's text, have an agent that hasn't seen the conversation follow it in a throwaway project, with a made-up session that includes the awkward cases, and ask it where it had to guess. Fix what could do harm, and leave the rest.
+
+**Why**: 214 tests and every deliberate break passed, and the first trial still showed that following the text literally demoted a principle to a one-line entry. The second showed that a command's default would have retired a rule in favour of an unrelated lesson. Both were in the gap between correct code and a reader's reasonable choice, which no unit test covers.
+
+---
+
+## commands-in-skills-need-literal-quoting (November 30, 2026)
+
+**Rule**: When a skill shows a command that takes free text, show it in single quotes and say how to write an apostrophe (`'\''`). Test it once with real text that holds backticks, `$` and an apostrophe.
+
+**Why**: the skills showed `--evidence "<quote>"`. This diary's own entries are full of backticks, which a shell runs inside double quotes. The evidence check would have refused the mangled quote, but only after the commands in it had run; owners' words and reasons have no such check. Two trials missed it, because the fixtures held no backticks.
+
+---
+
 ## hole-finding-reviews-add-machinery (November 30, 2026)
 
 **Rule**: Reviews that only ask "what is wrong or missing?" make a design grow every time. At fixed points, review for cuts as well: list each mechanism with its cost and whether the failure it guards against has ever happened. Review the proposed cuts as hard as the features.

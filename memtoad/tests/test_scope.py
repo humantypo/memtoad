@@ -423,7 +423,9 @@ def worked_queues(case):
     """Settle the rows of both queues."""
     from memtoad import queue
     hybrid_diary(case)
-    queue.supersede(case.diary, "q-0002")
+    for evidence, kw in (("SENTINEL-carried", {}), ("SENTINEL-spoken words", {"found_by": "owner"})):
+        queue.add(case.diary, **dict({"found_by": "capture", "evidence": evidence, "subject": "rule-a", "by": "rule-b"}, **kw))
+    queue.supersede(case.diary, "q-0002", by="rule-b")
     queue.dismiss(case.diary, "q-0004", reason="SENTINEL-reason")
     queue.retire(case.diary, "q-0003", date=DATE, reason="an owner's reason")
     queue.dismiss(case.diary, "q-0001", reason="still holds")

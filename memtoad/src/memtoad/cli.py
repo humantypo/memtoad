@@ -6,7 +6,7 @@ import argparse
 import os
 import sys
 
-from memtoad import __version__, check, fmt, migrate, queue, render
+from memtoad import __version__, check, fmt, gitscope, migrate, queue, render
 
 # Commands the design names that later build steps fill in (history doc §5).
 NOT_BUILT = {
@@ -106,6 +106,16 @@ def cmd_action(args) -> int:
     return 0
 
 
+def cmd_queue_add(args) -> int:
+    try:
+        row_id = queue.add(args.diary, args.found_by, args.evidence, args.subject, args.by, args.suspect)
+    except (queue.QueueError, gitscope.GitError) as exc:
+        print(fmt.printable(f"memtoad: {exc}"), file=sys.stderr)
+        return 1
+    print(f"{row_id}: added")
+    return 0
+
+
 def _add_queue_commands(sub) -> None:
     def add(group, name, action, help_text, **options):
         p = group.add_parser(name, help=help_text)
@@ -121,7 +131,15 @@ def _add_queue_commands(sub) -> None:
     lst.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
     lst.add_argument("--date", help="today, YYYY-MM-DD: also show what is due for another look")
     lst.set_defaults(func=cmd_queue_list)
-    add(group, "supersede", queue.supersede, "an existing record replaces the subject", by=False)
+    new = group.add_parser("add", help="add an open row for an override that isn't settled on the spot")
+    new.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
+    new.add_argument("--found-by", required=True, choices=("capture", "conflict", "review", "owner"))
+    new.add_argument("--evidence", required=True, help="a verbatim quote from a record, or the owner's own words")
+    new.add_argument("--subject", help="the record that may no longer hold; leave out when capture can't tell")
+    new.add_argument("--by", help="the record that overrides it, if there is one")
+    new.add_argument("--suspect", action="append", default=[], help="a candidate subject (repeatable)")
+    new.set_defaults(func=cmd_queue_add)
+    add(group, "supersede", queue.supersede, "an existing record replaces the subject", by=True)
     add(group, "restate", queue.restate, "a new, approved record states the complete current rule", by=True)
     add(group, "retire", queue.retire, "the subject no longer applies", date=True, reason=True)
     add(group, "name", queue.name, "give an unresolved capture its subject", subject=True)

@@ -242,7 +242,7 @@ Each scope has its own `queue.json`, present only in the modes that need one (§
 - **Rows are never deleted.** Settled rows stay. A dismissed row stays dismissed.
 - **Settling a row has three outcomes:** **retire** the subject, **supersede** it with an existing record, or **restate**
   it: Claude drafts a new record with the complete current rule, the owner approves it, and it supersedes the subject. A
-  successor must be in force; when it isn't the record the row was found with, the row's `reason` names that one.
+  successor is always named, and must be in force; when it isn't the record the row was found with, the row's `reason` names that one.
 - **An unresolved capture** (`subject: null`, `by` set, `suspects` listing candidates) offers **naming the subject**
   first, then dismissing.
 - **Where it is shown:** open rows come first at startup, each with its actions. **Startup is the one place rows are
@@ -250,20 +250,22 @@ Each scope has its own `queue.json`, present only in the modes that need one (§
 
 ### 4.3 Capture
 session-historian asks, for every new record and every record the session changed (its text, `supersedes` or `retired`):
-"does this replace, retire or narrow an existing entry?"
+"does this replace, retire or narrow an existing entry?" A capture row needs a particular line that may no longer be true.
 
 - **replace:** the new record supersedes the old one.
 - **narrow:** the new record restates the **complete** current rule, including what still holds, and supersedes the old
   one.
 - **retire:** the old record gets `retired: {date, reason}`.
-- **unsure:** an open row, at once. If it can't tell which entry is affected, `subject` is null and `suspects` lists the
+- **unsure:** an open row, at once (`memtoad queue add`). If it can't tell which entry is affected, `subject` is null and `suspects` lists the
   candidates.
 
 A change settled on the spot is in the records and in git, and gets no row. An override the owner points out and doesn't
 settle at once is a row with `found_by: owner`.
 
-It also asks: "did this session change any objective's status?" A yes is written as `proposed_status`. There is no level
-question: a new record is `detail` unless the owner says it is a principle. In Hybrid, a tracked record states the rule
+It also asks: "did this session change any objective's status?" A yes is written as `proposed_status`, or as `status`
+when the owner said so in so many words. There is no level
+question: a record that replaces another takes its level, and any other new record is `detail` unless the owner says it
+is a principle. In Hybrid, a tracked record states the rule
 and its reason, not session work state (§4.11). It renders the views at the end (§4.4).
 
 ### 4.4 Renderer
@@ -418,7 +420,7 @@ how it was caught, and its **source**:
 | Source | What it means |
 |---|---|
 | `unnoticed-override` | A record overridden, with no queue row |
-| `queue-ignored` | The row was open but was acted against |
+| `queue-ignored` | The override was known, as an open row or settled in the records, but was acted against |
 | `historian-not-run` | State was stale because no capture happened |
 | `view-edit` | An edit to a generated view was lost or caused confusion |
 | `auto-memory` | Claude acted on auto-memory against the diary |
@@ -426,7 +428,7 @@ how it was caught, and its **source**:
 | `needed-local` | A fact that should have been private had no home |
 | `detail-missed` | Needed detail wasn't loaded |
 
-The tags are what §5.2's triggers count.
+One line is `- <YYYY-MM-DD> <tag>: <what surfaced>; <how it was caught>`. The tags are what §5.2's triggers count.
 
 ### 4.10 The code
 3.0a needs deterministic code: the renderer, the manifest, the lossless and coverage checks, the queue invariants
@@ -440,8 +442,10 @@ and the pack. A prompt can't do that deterministically.
   - `memtoad check`: the schema, ids, `supersedes` targets, reasons, the evidence rule, and the scope rules (§4.11). It
     writes nothing.
   - `memtoad render` (§4.4), `memtoad pack` (§4.6), `memtoad migrate` (§4.8).
+  - `memtoad queue add`: one open row. In Hybrid the queue follows the evidence: tracked when a tracked record holds it,
+    else local, so spoken words don't land in a tracked file.
   - `memtoad queue list` (read-only), and `queue supersede`, `restate`, `retire`, `name` and `dismiss`, each for one open
-    row. Each needs a diary that passes `check`, writes the record before the queue, runs `check` again, and puts every
+    row. Each, and `add`, needs a diary that passes `check`, writes the record before the queue, runs `check` again, and puts every
     byte back on an error. After a crash in between the row is still open, and rerunning finishes it.
 - **One format: strict JSON** for front matter and `queue.json`. It is parsed with the standard `json`
   module, duplicate keys are rejected, and it is written with sorted keys and fixed indentation. Tests cover round

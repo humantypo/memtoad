@@ -140,7 +140,7 @@ def validate_record(meta) -> list:
             problems.append('proposed_status must be null or {"to": ..., "date": ...}')
         else:
             if prop["to"] not in STATUSES:
-                problems.append(f"invalid proposed status {prop['to']!r}")
+                problems.append(f"invalid proposed status {prop['to']!r}; expected one of {', '.join(STATUSES)}")
             if not valid_date(prop["date"]):
                 problems.append(f"invalid proposed_status date {prop['date']!r}")
     for key in ("index", "digest"):

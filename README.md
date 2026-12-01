@@ -411,6 +411,8 @@ What it does on every run:
 
 With enhanced memory on, the skill then archives each new entry (`ingest diary`), writes its digest in the house style (no status word; a label, when there is one, goes in the lead's date parenthetical), runs `compact` (dry run first), labels superseded digests with `set-label`, runs `check-pointers` (0 errors), and proofreads each digest against its entry before staging. The full steps and the digest style are in `skills/session-historian/SKILL.md`.
 
+With 3.0 records (in development on `release/3.0`), it writes new records instead, and asks for every record the session added or changed whether it replaces, retires or narrows another. What is clear is settled in the records; what isn't becomes an open row of the override queue (`memtoad queue add`). It proposes objective statuses, rewrites `state.md`, adds a tagged line to the miss log only when stale memory surfaced and the owner agrees, and renders the views.
+
 **File**: `skills/session-historian/SKILL.md`
 
 **When to invoke**: directly at the end of any significant session; or via `/committer` which decides the mode for you before a commit.

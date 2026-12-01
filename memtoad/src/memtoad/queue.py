@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import os
 
-from memtoad import check, fmt, model, render
+from memtoad import check, fmt, gitscope, layout, model, render
+
 
 class QueueError(Exception):
     """The action was refused, and nothing was written."""
@@ -27,7 +28,6 @@ class _Work:
             raise QueueError("the diary has errors; fix them first:\n" + _errors(report))
         self.path, self.diary = diary_path, report.diary
         self.by_id = {r.id: r for r in self.diary.records}
-        self.saved = {}
         self.row = None
         for q in self.diary.queues:
             for row in q.rows:
@@ -59,35 +59,48 @@ class _Work:
         if reason is not None:
             self.row["reason"] = reason
 
-    def write(self, path, text):
-        if path not in self.saved:
-            with open(path, "rb") as fh:
-                self.saved[path] = fh.read()
-        fmt.write_text(path, text)
-
     def commit(self, *records):
         """Records first, then the queue: after a crash in between the row is still open, and rerunning finishes it."""
-        try:
-            for record in records:
-                self.write(record.path, fmt.emit_record(record.meta, record.body))
-            self.write(self.queue.path, check.canonical_queue(self.queue.rows))
-            report = check.run(self.path)
-        except BaseException:
-            _restore(self.saved)
-            raise
-        if report.errors:
-            _restore(self.saved)
-            raise QueueError("refused, and everything is as it was:\n" + _errors(report))
+        _transact(self.path, [(r.path, fmt.emit_record(r.meta, r.body)) for r in records]
+                  + [(self.queue.path, check.canonical_queue(self.queue.rows))])
+
+
+def _transact(diary_path, writes):
+    """Write the files in order, then check. On any error every byte is put back, and a new file is removed."""
+    saved, made = {}, None
+    try:
+        for path, text in writes:
+            if path not in saved:
+                saved[path] = None
+                if os.path.exists(path):
+                    with open(path, "rb") as fh:
+                        saved[path] = fh.read()
+            if not os.path.isdir(os.path.dirname(path)):
+                made = os.path.dirname(path)  # local/, for its first row
+                os.mkdir(made)
+            fmt.write_text(path, text)
+        report = check.run(diary_path)
+    except BaseException:
+        _restore(saved, made)
+        raise
+    if report.errors:
+        _restore(saved, made)
+        raise QueueError("refused, and everything is as it was:\n" + _errors(report))
 
 
 def _errors(report) -> str:
     return "\n".join(f"  {p.path}: {p.message}" for p in report.errors)
 
 
-def _restore(saved) -> None:
+def _restore(saved, made=None) -> None:
     for path, data in saved.items():
-        with open(path, "wb") as fh:
-            fh.write(data)
+        if data is not None:
+            with open(path, "wb") as fh:
+                fh.write(data)
+        elif os.path.exists(path):
+            os.remove(path)
+    if made:
+        os.rmdir(made)
 
 
 def _reason(text) -> str:
@@ -96,12 +109,35 @@ def _reason(text) -> str:
     return text.strip()
 
 
+def add(diary_path, found_by, evidence, subject=None, by=None, suspects=()):
+    """Add an open row, and return its id. The queue follows the evidence: the tracked one when a tracked record holds
+    it, else the local one where the mode has one, so spoken words don't land in a tracked file."""
+    if found_by not in model.FOUND_BY or found_by in model.MIGRATION_FOUND_BY:
+        raise QueueError("found_by must be capture, conflict, review or owner")
+    report = check.run(diary_path)
+    if report.errors:
+        raise QueueError("the diary has errors; fix them first:\n" + _errors(report))
+    diary = report.diary
+    row = {"subject": subject, "by": by, "suspects": list(suspects), "found_by": found_by, "evidence": evidence}
+    for q in diary.queues:
+        for old in q.rows:
+            if old["state"] == "open" and all(model.row_value(old, k) == row[k] for k in ("subject", "by", "suspects", "evidence")):
+                raise QueueError(f"{old['id']} already says this")
+    last = max((model.row_number(r["id"]) for q in diary.queues for r in q.rows), default=0)
+    top = gitscope.toplevel(diary_path)
+    row.update(id=f"q-{last + 1:04d}", source=None, opened_at=gitscope.head(top) if top else None, state="open",
+               outcome=None, reason=None)
+    tracked = diary.mode == "shared" or (diary.mode == "hybrid" and any(
+        r.root.scope == "tracked" and evidence in r.searchable_text() for r in diary.records))
+    path = os.path.join(diary_path, "records" if tracked else "local", layout.QUEUE_FILE)
+    rows = next((q.rows for q in diary.queues if q.root.scope == ("tracked" if tracked else "local")), [])
+    _transact(diary_path, [(path, check.canonical_queue([*rows, row]))])
+    return row["id"]
+
+
 def _successor(diary_path, row_id, by, outcome):
     work = _Work(diary_path, row_id)
     subject, was = work.subject(), work.get("by")
-    by = by or was
-    if by is None:
-        raise QueueError(f"{row_id} names no successor: give one with --by")
     if outcome == "restated" and by == was:
         raise QueueError(f"{by} is the record that overrides it already: use supersede, or restate with a new record")
     record = work.rule(by)
@@ -122,8 +158,8 @@ def _successor(diary_path, row_id, by, outcome):
     work.commit(*changed)
 
 
-def supersede(diary_path, row_id, by=None):
-    """An existing record replaces the subject."""
+def supersede(diary_path, row_id, by):
+    """An existing record replaces the subject. It is always named: the record a row was found with may not be the one."""
     _successor(diary_path, row_id, by, "superseded")
 
 
@@ -254,7 +290,9 @@ def _row_lines(diary, by_id, q, row):
         lines.append(f"  may no longer hold: {_where(diary, by_id, subject)}")
         if subject in by_id and subject not in {r.id for r in render.in_force(diary.records)}:
             lines.append("  it is already out of force: repeat what put it out of force to settle the row, or dismiss it")
-    lines.append(f"  overridden by: {_where(diary, by_id, by) if by else 'no record yet'}")
+    stale = by in by_id and by not in {r.id for r in render.in_force(diary.records)}
+    lines.append(f"  overridden by: {_where(diary, by_id, by) if by else 'no record yet'}"
+                 + (", itself no longer in force" if stale else ""))
     source = model.row_value(row, "source")
     lines.append("  evidence" + (f" (from 2.0's {source})" if source else "") + ":")
     lines += ["    > " + line for line in row["evidence"].split("\n")]
@@ -266,7 +304,7 @@ def _row_lines(diary, by_id, q, row):
     else:
         lines += [f"    restate:           draft the restatement now (the complete current rule, as a new record the owner "
                   f"approves), then memtoad queue restate {row_id} --by NEW-ID",
-                  f"    supersede:         memtoad queue supersede {row_id}" + ("" if by else " --by ID"),
+                  f"    supersede:         memtoad queue supersede {row_id} --by ID",
                   f"    retire:            memtoad queue retire {row_id} --date YYYY-MM-DD --reason TEXT"]
     lines.append(f"    dismiss:           memtoad queue dismiss {row_id} --reason TEXT")
     return lines

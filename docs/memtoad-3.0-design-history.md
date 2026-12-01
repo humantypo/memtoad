@@ -120,7 +120,10 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 - **Revision 6:** the complexity review in `docs/mom/20261130-153256-memtoad-3-0-complexity-review/` gave verdicts on
   the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** three fixes after its last round (listed in
-  the review's §9), and the rewrite of the design into revision 6. The items below are the record of what was unreviewed
+  the review's §9), the rewrite of the design into revision 6, the code cut, and from step 7: which queue a row goes
+  to, a replacement taking the level of what it replaces, and `supersede` always naming its successor. Two trial runs of
+  the skills by a fresh agent found the last two: a changed detail would have demoted a principle, and the default
+  successor would have retired a rule in favour of an unrelated lesson. The items below are the record of what was unreviewed
   until then; where they differ from the design, the design governs.
 
 - **Revision 4:** 32 of 32 findings agreed by both reviewers. Five fixes made after its final round were never
@@ -227,12 +230,10 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 ## 5. Build order
 
-Steps 1 to 6 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
-the renderer; the queue and its actions. They were then cut back to revision 6. What is left:
+Steps 1 to 7 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
+the renderer; the queue and its actions. Steps 1 to 6 were then cut back to revision 6, and
+step 7 added capture: `memtoad queue add` and the session-historian skill. What is left:
 
-7. **session-historian:** capture (§4.3), with `memtoad queue add` for its rows (next id across queues, an exact
-   repeat of an open row refused, and `check`'s evidence and scope rules before it is written), the state record, the render, and the miss
-   log's tagged lines (§4.9).
 8. **The hook's one added rule,** and the committer skill (§4.12). Decide first: in Hybrid, a session that changes only
    local state stages nothing tracked under `diary/`, so 2.0's rule would deny its code commit. 2.0 avoided that by
    always editing the `Last full review:` line, which 3.0 doesn't have.
