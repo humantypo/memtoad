@@ -300,7 +300,7 @@ def run(diary_path: str, take=(), write: bool = True, use_git: bool = True) -> R
     if not use_git:
         try:
             top = gitscope.toplevel(diary_path) if os.path.isdir(diary_path) else ""
-            rel = gitscope.relative(os.path.join(diary_path, ".probe"), top) if top else ""
+            rel = gitscope.relative(os.path.join(diary_path, "memtoad-probe"), top) if top else ""
             if top and rel not in gitscope.ignored([rel], top):
                 result.errors.append("--no-git is only for a scratch tree, and git doesn't ignore this directory: "
                                      "without git the mode would be guessed")

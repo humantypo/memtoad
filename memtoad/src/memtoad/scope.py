@@ -38,7 +38,7 @@ def check_git(diary: layout.Diary) -> str:
 
 def _check_git(diary: layout.Diary, top: str) -> None:
     records, local = (os.path.join(diary.path, n) for n in ("records", "local"))
-    rec_probe, loc_probe = (gitscope.relative(os.path.join(p, ".probe"), top) for p in (records, local))
+    rec_probe, loc_probe = (gitscope.relative(os.path.join(p, "memtoad-probe"), top) for p in (records, local))
     rules = gitscope.ignored([rec_probe, loc_probe], top, use_index=False)
     rec_ignored, loc_ignored = rec_probe in rules, loc_probe in rules
 

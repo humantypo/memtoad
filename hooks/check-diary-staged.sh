@@ -2,7 +2,9 @@
 # PreToolUse hook (Bash matcher). Denies `git commit` until diary/ is staged,
 # unless every staged path is documentation-only (mirrors the skip-list in
 # skills/committer/SKILL.md) or the project hasn't adopted Memtoad's diary
-# convention at all.
+# convention at all, or git ignores the whole diary (Private), where nothing
+# could be staged. With 3.0 records a commit may need no diary change, so it
+# denies only when a diary change git tracks is left unstaged.
 
 input=$(cat)
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
@@ -63,11 +65,22 @@ if [[ "$diary_staged" == true || "$non_doc_staged" == false ]]; then
   exit 0
 fi
 
+# Only an exit of 0 means "ignored". A failure (128) is no answer, and falls
+# through to the deny below.
+if git check-ignore -q --no-index diary/memtoad-probe 2>/dev/null; then
+  exit 0
+fi
+if [[ -d diary/records || -d diary/local ]]; then
+  if left=$(git status --porcelain -- diary 2>/dev/null) && [[ -z "$left" ]]; then
+    exit 0
+  fi
+fi
+
 jq -n '{
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
     permissionDecision: "deny",
-    permissionDecisionReason: "Diary files are not staged. Run /memtoad:committer first to update and stage diary/, then commit."
+    permissionDecisionReason: "Diary changes are not staged. Run /memtoad:committer first to update and stage diary/, then commit."
   }
 }'
 exit 0

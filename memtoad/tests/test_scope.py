@@ -78,6 +78,11 @@ class Mode(RepoCase):
         report = check.run(self.diary)
         self.assertEqual((report.diary.mode, report.diary.problems), ("hybrid", []))
 
+    def test_a_rule_for_dotfiles_does_not_move_the_mode(self):
+        self.ignore(".*\n")
+        self.add(kit.decision("a"))
+        self.assertEqual(check.run(self.diary).diary.mode, "shared")
+
     def test_private(self):
         self.ignore("diary/\nCLAUDE.md\n")
         self.add(kit.decision("a"), root="local")
@@ -262,8 +267,8 @@ class RealGitFailures(RepoCase):
 
     def test_a_tracked_probe_name_does_not_move_the_mode(self):
         self.hybrid()
-        fmt.write_text(os.path.join(self.root("local"), ".probe"), "x")
-        git(self.top, "add", "-f", "diary/local/.probe")
+        fmt.write_text(os.path.join(self.root("local"), "memtoad-probe"), "x")
+        git(self.top, "add", "-f", "diary/local/memtoad-probe")
         report = self.assert_error("is tracked by git")
         self.assertEqual(report.diary.mode, "hybrid")
 

@@ -434,6 +434,8 @@ Checks what's staged, decides whether to run a FULL or LIGHTWEIGHT session-histo
 - In private mode, where the diary is untracked, it counts commits since the line's date instead. That errs toward FULL sooner.
 - Before 2.0 this state lived in `~/.claude/projects/<project-path>/historian_state.json`, written by a `PostToolUse` hook. That file is no longer read.
 
+With 3.0 records (in development on `release/3.0`), it runs `memtoad check` and `memtoad render` and stages `diary/`. It never runs session-historian unasked: if that hasn't run, it says so and asks.
+
 **File**: `skills/committer/SKILL.md`
 
 **When to invoke**: before committing, when staged changes include more than documentation. Tests should pass before invoking.
@@ -447,6 +449,8 @@ A CLAUDE.md instruction to "run `/committer` before committing" is advisory: com
 **`check-diary-staged.sh`** (`PreToolUse`, matched on `Bash`): inspects any `git commit` invocation. If the project has no `diary/` directory, or every staged file is documentation-only, or `diary/` already has staged changes, it allows the commit silently. Otherwise it denies the commit with a reason pointing back to `/memtoad:committer`.
 
 Before 2.0 a second hook, `record-commit.sh` (`PostToolUse`), kept the review cadence in a per-machine state file. It was removed: the cadence is now derived from git (see `committer` above), so contributors share it.
+
+It also passes when git ignores the whole `diary/` (Private mode), where nothing could be staged; 2.0 blocked every code commit there. With 3.0 records, where a commit may need no diary change, it denies only when a diary change git tracks is left unstaged.
 
 The hook no-ops immediately for any project without a `diary/` directory, so installing the plugin never gates commits in projects that haven't adopted Memtoad's diary convention.
 

@@ -532,9 +532,12 @@ built to the requirements §5.2 records for local scope.
   consented auto-memory entry (§4.7).
 - **`/tidy` is retired.** Its job is now capture plus the startup queue. The command is removed, and `list` drops it.
 - **grill-me and context-capture** read the rendered views as before. **skill-inventory** is unchanged.
-- **The commit hook** keeps 2.0's rule: deny `git commit` unless something under `diary/` is staged, or every staged path
+- **The commit hook.** For 2.0 diaries it keeps 2.0's rule: deny `git commit` unless something under `diary/` is staged, or every staged path
   is documentation, or the project has no `diary/`. **It also passes when git ignores the whole diary directory,** which
-  fixes 2.0's Private-mode bug, where it blocked every code commit.
+  fixes 2.0's Private-mode bug, where it blocked every code commit. **With 3.0 records** a commit may need no diary change,
+  so there it denies only when a diary change git tracks is left unstaged (the owner's decision). 2.0's rule stays for 2.0
+  diaries. An answer git
+  can't give is not permission.
 
 ## 5. How you know 3.0a is done, and what stage 2 builds
 

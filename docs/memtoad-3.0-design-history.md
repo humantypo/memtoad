@@ -56,7 +56,7 @@ Don't reintroduce these without new evidence that answers the reason given.
 | Per-queue row uniqueness in Hybrid | It shows one override twice, and closing one row leaves the other open: the follow-through failure again. The key is global across queues, and the row stays where it was first written **Reversed in revision 6** (below). |
 | Copying a converted compaction flag into a `carried` record for its evidence | It double-counts the line and shows sorted text as "not yet sorted". Migration rows carry `source` provenance instead **Reversed in revision 6:** a flag line is carried like any other text and is also a row. With no line reclassified there is nothing to double-count; carried text is sorted by the owner anyway. |
 | `/tidy` as a second place to work the queue | It duplicates startup. `/tidy` is retired |
-| A hook that passes when any tracked diary file is staged | A git hook can't see ignored files, so in Private mode it blocks every code commit, and a stale diary change satisfies it. It is replaced by the committer stamp matched against `git write-tree` **Reversed in revision 6:** 2.0's rule is kept, and passes when git ignores the whole diary, which is the bug. The stamp proved only that a command ran. |
+| A hook that passes when any tracked diary file is staged | A git hook can't see ignored files, so in Private mode it blocks every code commit, and a stale diary change satisfies it. It is replaced by the committer stamp matched against `git write-tree` **Reversed in revision 6:** 2.0's rule is kept, and passes when git ignores the whole diary, which is the bug, and with 3.0 records when no tracked diary change is left unstaged. The stamp proved only that a command ran. |
 | A much smaller "2.1": the 2.0 files, one queue, and a one-time Markdown export | Both reviewers leaned to it. The export is a second copy of text the store keeps changing, which is the consistency problem 3.0 removes. The owner chose the trimmed 3.0a |
 | Text hashes on rows, and reopening a dismissed row by itself | Never needed, and a body-only hash missed the changes that matter (`supersedes`, `retired`). A dismissal is the owner's act |
 | One row per override, with keys unique in any state and across queues | It silently swallowed new evidence. Every finding is a row; duplicates are grouped. This reverses "per-queue row uniqueness" above: shown twice is a nuisance, suppressed is a loss |
@@ -120,7 +120,8 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 - **Revision 6:** the complexity review in `docs/mom/20261130-153256-memtoad-3-0-complexity-review/` gave verdicts on
   the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** three fixes after its last round (listed in
-  the review's §9), the rewrite of the design into revision 6, the code cut, and from step 7: which queue a row goes
+  the review's §9), the rewrite of the design into revision 6, the code cut, from step 8, the hook's conditions for Private and
+  for 3.0 records; and from step 7: which queue a row goes
   to, a replacement taking the level of what it replaces, and `supersede` always naming its successor. Two trial runs of
   the skills by a fresh agent found the last two: a changed detail would have demoted a principle, and the default
   successor would have retired a rule in favour of an unrelated lesson. The items below are the record of what was unreviewed
@@ -230,13 +231,11 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 
 ## 5. Build order
 
-Steps 1 to 7 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
+Steps 1 to 8 are built: the formats and `check`; migration to a scratch tree; labels and seeds; the mode and scope rules;
 the renderer; the queue and its actions. Steps 1 to 6 were then cut back to revision 6, and
-step 7 added capture: `memtoad queue add` and the session-historian skill. What is left:
+step 7 added capture: `memtoad queue add` and the session-historian skill, and step
+8 the hook's two conditions and the committer skill. What is left:
 
-8. **The hook's one added rule,** and the committer skill (§4.12). Decide first: in Hybrid, a session that changes only
-   local state stages nothing tracked under `diary/`, so 2.0's rule would deny its code commit. 2.0 avoided that by
-   always editing the `Last full review:` line, which 3.0 doesn't have.
 9. **`memtoad pack`** (§4.6).
 10. **Bootstrap** (§4.12), the pointers in `CLAUDE.md` and `AGENTS.md`, and `/tidy`'s retirement.
 11. **The shadow comparison script** on Install A, Install B and this repo, then the level sitting (§4.8). Each install's
