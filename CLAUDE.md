@@ -30,8 +30,8 @@ skills/
   list/SKILL.md                       — command listing
 commands/
   bootstrap.md / startup.md / ...     — slash command wrappers
-memtoad/                              — 3.0 records tool, in development (stdlib only, Python 3.9+): src/memtoad/ (formats, check with the mode and scope rules, migrate to a scratch tree with labels and seeded queue rows, render, queue actions, pack, upgrade), run.py (runs it from the plugin, nothing installed), compare_migration.py (the independent comparison upgrade runs; no shared code), tests/ (python3 -m unittest discover -s memtoad/tests; PYTHONPATH=memstore/src adds the 2.0 parser parity test)
-memstore/                             — optional Python package for enhanced memory (pip install from the git subdirectory)
+memtoad/                              — the 3.0 records tool (stdlib only, Python 3.9+): src/memtoad/ (formats, check with the mode and scope rules, migrate to a scratch tree with labels and seeded queue rows, render, queue actions, pack, upgrade), run.py (runs it from the plugin, nothing installed), compare_migration.py (the independent comparison upgrade runs; no shared code), tests/ (python3 -m unittest discover -s memtoad/tests; PYTHONPATH=memstore/src adds the 2.0 parser parity test)
+memstore/                             — the 2.0 enhanced-memory package, kept for exporting a 2.0 store at upgrade
   src/memstore/                       — store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
   tests/                              — python -m pytest memstore/tests (stub embedder, no model download)
 docs/                                 — 3.0 design, its history, the folded leanings, and cross-model review runs (mom/)
@@ -46,4 +46,4 @@ README.md                             — full documentation (the primary artifa
 - Skills live in `skills/`, not `.claude/skills/` — the plugin system serves them globally.
 - Run `/committer` at the end of any session that changes the system design.
 - Do not add files beyond the documented structure without updating README.md.
-- A change to `memstore/` keeps its tests green and updates the README's enhanced-memory section in the same commit; the skills reach it only through the memstore command in a project's `<!-- memtoad:store -->` block.
+- A change to `memtoad/` or `memstore/` keeps its tests green, and updates the README in the same commit. The only skill that runs memstore is `upgrade`, through the memstore command in a 2.0 project's `<!-- memtoad:store -->` block.

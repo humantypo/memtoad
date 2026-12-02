@@ -8,13 +8,13 @@ Output the following list of available Memtoad commands directly — do not spaw
 ```
 Available Memtoad commands
 ────────────────────────────────────────
-  /bootstrap          Set up Memtoad for this project and populate the diary
+  /bootstrap          Set up 3.0 records for this project and write the first ones
   /upgrade            Move a 1.x or 2.0 install to a clean 3.0 one
-  /startup            Load full project context at session start
-  /committer          Update diary + commit staged changes atomically
-  /session-historian  Write diary entries for the current session (runs inline)
+  /startup            Load project context, the override queue first
+  /committer          Check, render and stage the diary before a commit
+  /session-historian  Record the session's decisions, lessons, rows and state
   /grill-me           Stress-test a plan with diary-informed questions
-  /context-capture    Checkpoint current WIP state to the diary
+  /context-capture    Checkpoint work in progress to state.md
   /skill-inventory    Audit all visible skills — local, plugin, built-in
   /list               Show this list
 ────────────────────────────────────────

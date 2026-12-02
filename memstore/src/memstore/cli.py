@@ -142,7 +142,7 @@ def cmd_index(args, store, root):
     tokens = chars // 4
     if args.budget and tokens > args.budget:
         print(f"NOTICE: the Indexes are about {tokens:,} tokens, over the {args.budget:,}-token budget. "
-              "Consider a /tidy review pass to label entries that are no longer in force.\n")
+              "Consider labelling entries that are no longer in force (set-label), or moving to Memtoad 3 (/upgrade).\n")
     print("Drill down: python -m memstore get mem:diary/<file>#<slug>   |   python -m memstore search \"query\"")
     return 0
 

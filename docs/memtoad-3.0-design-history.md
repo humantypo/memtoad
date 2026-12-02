@@ -250,7 +250,8 @@ earlier versions' files deleted, rather than a cut-over that keeps the originals
     hold, so git history is their only copy once the store is gone. That is the owner's decision. Run the comparison
     before setting the undated lessons' dates. Gate: every override the owner listed is an open row (`--seeds`), and an
     empty list is their explicit statement.
-13. **The release:** rewrite the README for 3.0, with the upgrade section (`memtoad migrate`, the seeds list, `/tidy` gone, the
-    hook's rules), and the plugin's version and description. memstore's `index` still suggests `/tidy` (`cli.py`).
+13. **The release, prepared:** the README rewritten for 3.0 with its upgrade section; the plugin at 3.0.0 with a new
+    description; memstore 0.3.2, whose `index` no longer suggests `/tidy`. Merging to `main` and tagging are the owner's
+    call, after the pilot cut-over. This repo's own diary was upgraded first, as the first real run of `/upgrade`.
 
 Tests come with each step. The pilot begins after the cut-over on Install B.

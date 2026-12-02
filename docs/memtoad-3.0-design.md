@@ -100,8 +100,8 @@ Install A's store is about 33 MB. The survey counted entries by pointer and didn
   review, or from the owner. An open row is shown first at every startup until it is settled
   or dismissed. A review pack shows the tracked queue's open rows, so in Hybrid it doesn't hold the local ones, and Private
   has no pack. No row is ever deleted.
-- **Nothing is lost in migration.** The original 2.0 files are kept verbatim until the owner retires them: that is the
-  guarantee. Every non-blank line is also accounted for in the migrated records (§4.8).
+- **Nothing is lost in migration.** Every non-blank line of the 2.0 files is accounted for in the migrated records,
+  checked twice before anything is deleted, and the originals stay in git and in a backup outside the project (§4.8).
 - **One portable source.** The records are plain Markdown in the repo, and the views and the review pack are made from
   them, so Claude and a reviewer from another lab read the same memory. In Hybrid that covers the tracked records. In
   Private everything is local.
@@ -289,8 +289,8 @@ rendered. The render is all or nothing:
 
 - A file that equals the fresh render is accepted. A file whose hash is in the manifest is overwritten. Line endings
   don't count.
-- **A file with no manifest entry is never overwritten,** not even with `--take`, which is how the kept 2.0 originals
-  stay safe. A symbolic link is refused too.
+- **A file with no manifest entry is never overwritten,** not even with `--take`, so a 2.0 file in the view's place
+  stops the render instead of being lost. A symbolic link is refused too.
 - Anything else is an edit. Nothing is written; the difference is shown; and the owner takes the fresh render
   (`--take <path>`, the edit is lost) or aborts. To keep an edit, put it in the record.
 
@@ -512,7 +512,7 @@ built to the requirements §5.2 records for local scope.
   that a clone won't have (in `.git/info/exclude`, a global file, or a `.gitignore` that isn't staged) is a warning. That is the
   only guard: if the rule is never committed, a clone reads as Shared, with nothing to show it.
 - **The leak invariant is that git tracks nothing local.** The local set is `diary/local/` in Hybrid and the whole
-  diary directory in Private, where the views and the 2.0 originals are local too. An ignore rule alone doesn't ensure
+  diary directory in Private, where the views are local too. An ignore rule alone doesn't ensure
   it: one `git add -f` defeats the rule for that file. `check` therefore requires:
   - no file of the local set in the index. One that is only in the last commit is a warning, so the commit that
     removes it isn't blocked;
