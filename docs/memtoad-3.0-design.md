@@ -327,9 +327,9 @@ records have errors, and never overwrites a file. It says what it leaves out: au
 
 ### 4.8 Migration
 `memtoad migrate` **writes nothing into place.** It builds the migrated tree and a report in a scratch directory, and
-checks it. Writing a verified tree into the diary is the **cut-over** (build step 12). It is one step because it must
-also decide where the originals live, stop the 2.0 skills, and do the first render together: until then, the 2.0
-skills would keep writing into files the records no longer read.
+checks it. Writing a verified tree into the diary is **`memtoad upgrade`** (build step 12, below). It is one step because
+it must also remove the originals, stop the 2.0 skills, and do the first render together: until then, the 2.0 skills
+would keep writing into files the records no longer read.
 
 1. **Export first, losslessly.** The full text of every entry goes into records, including compacted entries whose
    full text exists only in the old store.
@@ -364,7 +364,7 @@ skills would keep writing into files the records no longer read.
    - **What migration doesn't touch is reported too:** auto-memory and hand-written `CLAUDE.md` text are left
      unchanged and listed, so "not migrated" is visible rather than silent.
 4. **Shadow comparison.** Before anything is written into place, a one-shot script
-   (`memtoad/tests/compare_migration.py`), independent of the migrator's code and not part of the package, compares each 2.0 entry of all three installs with its record: full text, Index line,
+   (`memtoad/compare_migration.py`), independent of the migrator's code and not part of the package, compares each 2.0 entry of all three installs with its record: full text, Index line,
    digest, date, in or out of force. The owner then reads the rendered views. Local wrappers (Install A's Index-only
    startup) are outside both, and listed.
 5. **The level sitting.** It comes after the shadow comparison passes, once per install:
@@ -375,11 +375,41 @@ skills would keep writing into files the records no longer read.
    - Level changes go in each record's front matter. In Shared and Hybrid the reasons, including deliberate
      non-promotions, go in that sitting's commit message. In Private nothing is in git, so only the current levels
      persist.
-6. **Rollback.** The originals, and the old store, are kept next to the new tree until the owner retires them, which
-   happens only after the report has been reviewed. Rollback is git.
+6. **Rollback.** Before anything changes, every file the upgrade will change or delete is copied to a backup outside
+   the project, with the migration report. A file git tracks must be committed first, so git also keeps it. A file git
+   ignores, such as Hybrid's `session_context.md`, has only the backup, and the plan says so. No originals stay in
+   the project: the goal is a clean 3.0 install.
 
 The tool ships with fixtures for each path: Shared with a store, Hybrid without a store, Private, and an install with
 an extra index source. Each fixture has a planted "odd" line that must come out unmapped and carried.
+
+**The upgrade** (settled in build step 12): `memtoad upgrade [--yes] [--export FILE] [--seeds FILE] [--drop-store]`,
+run by the `/upgrade` skill. It turns a 1.x or 2.0 install into a clean 3.0 one.
+
+- **First it says what it will do, and changes nothing.** It migrates into a scratch directory, verifies the tree, runs
+  the independent comparison (step 4 above), and lists what it will create, delete and edit, what it leaves for the
+  owner, and what stops it. `--yes` does it.
+- **What the earlier versions left** is read from this repository's history:
+  - 1.x installer: its `.gitignore` block, `MEMTOAD_INIT.md`, project copies of four skills and their commands, and a
+    `CLAUDE.md` section;
+  - the 1.x hook: `historian_state.json` under `~/.claude/projects/`;
+  - 2.0: the diary files, the store, the `.gitattributes` line, and the `CLAUDE.md` section and store paragraph.
+
+  A skill copy is deleted only if it is byte for byte one that shipped. A `CLAUDE.md` section is replaced only if it
+  is one memtoad wrote. Anything edited is left and listed for the owner.
+- **It stops instead of guessing:** uncommitted changes to a file it would replace; a store without an export; store
+  rows that aren't diary entries, unless the owner passes `--drop-store`; a migration error or a difference the
+  comparison finds; no git; or 3.0 records next to 2.0 files, which is an interrupted upgrade.
+- **The order:**
+  1. In Hybrid, ignore `diary/local/` and check it with git.
+  2. Copy the verified tree in, and verify it again in place.
+  3. Delete the 2.0 files and the earlier versions' files.
+  4. Finish `.gitignore`, `CLAUDE.md` and `.gitattributes`.
+  5. Render, then run `check`, which must give the same mode.
+
+  Any failure puts every byte back. The store and the hook's file go last, once the rest has passed.
+- **Rerun** reads the project again and keeps no state: "nothing to do", with anything still left for the owner.
+- Seeds, undated entries and levels are as for `migrate`. Setting dates, and the level sitting, are the owner's, after.
 
 **How the 2.0 files are read** (settled in build step 2):
 
@@ -443,7 +473,7 @@ and the pack. A prompt can't do that deterministically.
   It never writes a rule's text, and every reason comes from the caller. The commands:
   - `memtoad check`: the schema, ids, `supersedes` targets, reasons, the evidence rule, and the scope rules (§4.11). It
     writes nothing.
-  - `memtoad render` (§4.4), `memtoad pack` (§4.6), `memtoad migrate` (§4.8).
+  - `memtoad render` (§4.4), `memtoad pack` (§4.6), `memtoad migrate` and `memtoad upgrade` (§4.8).
   - `memtoad queue add`: one open row. In Hybrid the queue follows the evidence: tracked when a tracked record holds it,
     else local, so spoken words don't land in a tracked file.
   - `memtoad queue list` (read-only), and `queue supersede`, `restate`, `retire`, `name` and `dismiss`, each for one open
@@ -524,24 +554,28 @@ built to the requirements §5.2 records for local scope.
   proven by the migration checks and this repo's shadow comparison (§5.1), not by weeks of use.
 
 ### 4.12 Skills and the commit hook
+- **The skills read 3.0 records only** (the owner's decision in build step 12). In a 1.x or 2.0 diary each says that
+  `/upgrade` moves it to 3.0, and stops; with no diary, it points to `/bootstrap`. The 2.0 and enhanced-memory paths
+  are gone, so the plugin carries one way of working.
 - **startup:** `memtoad check`, then `memtoad queue list`: open rows first, with their actions; then proposals, and what
   is due for another look; then the views, and whether any isn't what the records say. A diary with errors still shows
   every row it can read. A rule with an open row is in doubt until it is settled. The owner decides every row, and
-  leaving it open is always offered. A 2.0 diary keeps the 2.0 startup.
+  leaving it open is always offered.
 - **session-historian:** capture (§4.3), the state record, and `memtoad render`.
 - **committer:** `memtoad check` and `memtoad render`, then stages `diary/`. It never runs capture. If session-historian
   hasn't run this session, it says so and asks.
 - **bootstrap:** the `.gitignore` rule for the chosen mode, before anything else; a first `state.md`; `memtoad check`, to
   confirm the mode with git; goals, decisions and lessons the owner approves; the pointers and the precedence statement with
-  its single consented auto-memory entry (§4.7). It sets up 3.0 records only, and changes nothing in a 2.0 diary.
+  its single consented auto-memory entry (§4.7). It sets up 3.0 records only, and changes nothing in a 2.0 diary: that is
+  `/upgrade` (§4.8).
 - **`/tidy` is retired.** Its job is now capture plus the startup queue. The command is removed, and `list` drops it.
 - **context-capture** updates `state.md` and renders; it writes nothing else. **grill-me** reads the views and the open rows,
   and treats a rule in doubt as a question. **skill-inventory** is unchanged.
 - **The commit hook.** For 2.0 diaries it keeps 2.0's rule: deny `git commit` unless something under `diary/` is staged, or every staged path
   is documentation, or the project has no `diary/`. **It also passes when git ignores the whole diary directory,** which
   fixes 2.0's Private-mode bug, where it blocked every code commit. **With 3.0 records** a commit may need no diary change,
-  so there it denies only when a diary change git tracks is left unstaged (the owner's decision). 2.0's rule stays for 2.0
-  diaries. An answer git
+  so there it denies only when a diary change git tracks is left unstaged (the owner's decision). In a 2.0 diary its
+  denial points to `/upgrade`, since the skills no longer write one; staging `diary/` by hand still passes. An answer git
   can't give is not permission.
 
 ## 5. How you know 3.0a is done, and what stage 2 builds
@@ -589,5 +623,5 @@ A source with **no misses during the pilot** means that feature isn't built. Tha
   - extra store steps in session-historian, which become record writing;
   - name-only skill wrappers, a naming problem in the plugin's skills;
   - a project-specific store source, which stays a project-registered index source.
-- **Upgrade path for 2.0.x installs:** `memtoad migrate` (§4.8), proven on the pilot conversions and the fixtures. The
-  README's upgrade section also has to cover `/tidy`'s retirement and the new commit hook rule.
+- **Upgrade path for 1.x and 2.0 installs:** `/upgrade` (§4.8), proven on the fixtures; the pilot install is its first
+  real run. The README's upgrade section also has to cover `/tidy`'s retirement and the new commit hook rule.

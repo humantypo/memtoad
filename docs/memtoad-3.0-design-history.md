@@ -119,7 +119,8 @@ These are general lessons for memtoad's own diary and for anyone designing with 
 ## 4. Review status
 
 - **Revision 6:** the complexity review in `docs/mom/20261130-153256-memtoad-3-0-complexity-review/` gave verdicts on
-  the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** step 10's skill texts; three fixes after its last round (listed in
+  the unreviewed changes below. 43 of 44 findings agreed. **Not reviewed:** step 12's `memtoad upgrade` and `/upgrade` skill, which replace the cut-over
+  with a command that leaves no originals in the project (design §4.8), and the skills dropping their 2.0 paths (§4.12); step 10's skill texts; three fixes after its last round (listed in
   the review's §9), the rewrite of the design into revision 6, the code cut, from step 9, that a quote
   is checked when a row is added and only warned about later; from step 8, the hook's conditions for Private and
   for 3.0 records; and from step 7: which queue a row goes
@@ -236,19 +237,19 @@ Steps 1 to 10 are built: the formats and `check`; migration to a scratch tree; l
 the renderer; the queue and its actions. Steps 1 to 6 were then cut back to revision 6, and
 step 7 added capture: `memtoad queue add` and the session-historian skill, and step
 8 the hook's two conditions and the committer skill, step 9 the pack, and step 10
-bootstrap, context-capture, grill-me and `/tidy`'s retirement. What is left:
+bootstrap, context-capture, grill-me and `/tidy`'s retirement. Step 12 is built as `memtoad upgrade` and the `/upgrade`
+skill (design §4.8): the owner asked that pulling 3.x and running one command leave a clean 3.0 install, with the
+earlier versions' files deleted, rather than a cut-over that keeps the originals next to the records. What is left:
 
 11. **The level sitting** (§4.8). The shadow comparison is done, on copies: 272 entries in Install A, 278 in Install B and 36
     here, with no differences; it runs again on the real trees at the cut-over. A pack of either install is about 640 KB,
     too big for one review, so how exit criterion 5 is reviewed is open. Each install's
     undated lessons that another install dates get that date.
-12. **The cut-over:** write a verified tree into the diary, put the originals where the views won't be, stop the 2.0 skills,
-    and do the first render, as one step. First add the `local/` ignore rule and verify it with `git check-ignore`; this
-    repo is Hybrid and has none yet. Never move an ignored file to a path git doesn't ignore. **The 2.0 store stays tracked** until the owner decides about
-    its rows that aren't diary entries: in both installs, 1,655 rows from a project's own source whose files git doesn't hold,
-    so the store is their only copy in git. Run the comparison before setting the undated lessons' dates. Gate: every override the
-    owner listed is an open row, and an empty list is their explicit statement. The Project Memory links in `CLAUDE.md`
-    need the session view's path.
+12. **The cut-over, by `/upgrade`, on each install.** `upgrade` refuses to delete a store that holds rows that aren't
+    diary entries without `--drop-store`: in both installs, 1,655 rows from a project's own source whose files git doesn't
+    hold, so git history is their only copy once the store is gone. That is the owner's decision. Run the comparison
+    before setting the undated lessons' dates. Gate: every override the owner listed is an open row (`--seeds`), and an
+    empty list is their explicit statement.
 13. **The release:** rewrite the README for 3.0, with the upgrade section (`memtoad migrate`, the seeds list, `/tidy` gone, the
     hook's rules), and the plugin's version and description. memstore's `index` still suggests `/tidy` (`cli.py`).
 

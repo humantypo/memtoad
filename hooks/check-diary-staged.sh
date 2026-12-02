@@ -76,11 +76,16 @@ if [[ -d diary/records || -d diary/local ]]; then
   fi
 fi
 
-jq -n '{
+if [[ -d diary/records || -d diary/local ]]; then
+  reason="Diary changes are not staged. Run /memtoad:committer first to update and stage diary/, then commit."
+else
+  reason="This project still has a Memtoad 1.x or 2.0 diary, which this version of the skills no longer writes. Run /memtoad:upgrade to move it to 3.0, or stage diary/ by hand for this commit."
+fi
+jq -n --arg reason "$reason" '{
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
     permissionDecision: "deny",
-    permissionDecisionReason: "Diary changes are not staged. Run /memtoad:committer first to update and stage diary/, then commit."
+    permissionDecisionReason: $reason
   }
 }'
 exit 0

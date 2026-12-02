@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import os
+import shlex
+import shutil
 import sys
 
-from memtoad import __version__, check, fmt, gitscope, migrate, pack, queue, render
+from memtoad import __version__, check, fmt, gitscope, migrate, pack, queue, render, upgrade
 
 
 
@@ -122,6 +125,43 @@ def cmd_queue_add(args) -> int:
     return 0
 
 
+def cmd_upgrade(args) -> int:
+    backup = args.backup or os.path.join(
+        os.path.expanduser("~"), ".memtoad", "backups",
+        f"{os.path.basename(os.path.dirname(os.path.abspath(args.diary)))}-{datetime.datetime.now():%Y%m%d-%H%M%S}")
+    work = os.path.join(backup, "migrated") if args.yes else None
+    if args.yes and os.path.exists(backup) and os.listdir(backup):
+        print(f"memtoad upgrade: the backup directory {backup} isn't empty", file=sys.stderr)
+        return 2
+    plan = upgrade.survey(args.diary, export=args.export, seeds=args.seeds, date=args.date,
+                          drop_store=args.drop_store, work=work)
+    print(upgrade.describe(plan), end="")
+    if plan.state != "ready":
+        if args.yes and os.path.isdir(backup):
+            shutil.rmtree(backup)
+        return 1 if plan.state == "blocked" else 0
+    if not args.yes:
+        print("Nothing was changed. To do all of this, run it again with --yes.")
+        return 0
+    try:
+        done = upgrade.apply(plan, backup)
+    except upgrade.UpgradeError as exc:
+        print(fmt.printable(f"memtoad upgrade: {exc}"), file=sys.stderr)
+        return 1
+    print("Done:")
+    for line in done:
+        print(fmt.printable(f"  - {line}"))
+    paths = upgrade.stage_paths(plan)
+    if paths:
+        print("Commit it all in one commit; in Hybrid and Private a clone would otherwise track what this machine "
+              "keeps local. Stage it with:")
+        print("  git add -A -- " + " ".join(shlex.quote(p) for p in paths))
+    else:
+        print("Git tracks none of it, so there is nothing to commit.")
+    print("Run it again any time: it says what, if anything, is left.")
+    return 0
+
+
 def _add_queue_commands(sub) -> None:
     def add(group, name, action, help_text, **options):
         p = group.add_parser(name, help=help_text)
@@ -188,6 +228,17 @@ def build_parser():
     pck.add_argument("--at", required=True, metavar="COMMIT", help="the commit to read")
     pck.add_argument("--out", required=True, metavar="FILE", help="the file to write; it must not exist")
     pck.set_defaults(func=cmd_pack)
+
+    upg = sub.add_parser("upgrade", help="turn a 1.x or 2.0 install into a clean 3.0 one; says what it will do first")
+    upg.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
+    upg.add_argument("--yes", action="store_true", help="do it; without this, only say what would be done")
+    upg.add_argument("--export", help="the JSONL file from `memstore export`, for a diary with a 2.0 store")
+    upg.add_argument("--seeds", help="the overrides the owner listed: a JSON list of {file, quote, found_by, subject, by}")
+    upg.add_argument("--drop-store", action="store_true",
+                     help="delete the 2.0 store even though it holds rows that aren't diary entries")
+    upg.add_argument("--date", help="today, YYYY-MM-DD (default: today), used where 2.0 has no date")
+    upg.add_argument("--backup", help="where the backup goes (default: ~/.memtoad/backups/<project>-<time>)")
+    upg.set_defaults(func=cmd_upgrade)
 
     return parser, sub
 

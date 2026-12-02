@@ -56,6 +56,15 @@ class Kept(HookCase):
             self.assertFalse(self.denied(), layout)
             git(self.top, "reset", "-q")
 
+    def test_a_2_0_diary_is_pointed_at_upgrade(self):
+        for layout, word in (("diary/lessons_learned.md", "/memtoad:upgrade"), ("diary/records/state.md", "/memtoad:committer")):
+            self.put(layout)
+            git(self.top, "add", "app.py")
+            res = subprocess.run([HOOK], input=json.dumps({"tool_input": {"command": "git commit -m x"}, "cwd": self.top}),
+                                 capture_output=True, text=True)
+            self.assertIn(word, json.loads(res.stdout)["hookSpecificOutput"]["permissionDecisionReason"], layout)
+            git(self.top, "reset", "-q")
+
     def test_documentation_and_other_commands_pass(self):
         self.put("README.md")
         git(self.top, "add", "README.md")

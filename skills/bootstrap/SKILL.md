@@ -16,7 +16,7 @@ Run `python3 --version` first. Below 3.9, or with no `python3`, say so and stop.
 ## 1. What is here already
 
 - **`diary/records/` or `diary/local/` exists:** already set up. Run `memtoad check` and report what it says. The first link in `CLAUDE.md`'s Project Memory tells the mode it was set up in (`diary/local/…` means Hybrid or Private). If `check` names another mode, an ignore rule has been lost: say so, and change nothing until the user decides. Otherwise add only what is missing: in a fresh Hybrid clone, `diary/local/` and its `state.md` (step 3); the pointer sections (step 6). Then `memtoad render`. Don't ask step 4's questions again unless the user wants to.
-- **Any of `diary/architectural_decisions.md`, `diary/lessons_learned.md` and `diary/session_context.md` exists, without those:** a 2.0 diary, or files the views would collide with. **Change nothing.** Say that a 2.0 diary goes on working as it is, and that moving it to 3.0 records is a migration, not a bootstrap. Stop.
+- **Any of `diary/architectural_decisions.md`, `diary/lessons_learned.md` and `diary/session_context.md` exists, without those:** a 2.0 diary, or files the views would collide with. **Change nothing.** Say that moving a 1.x or 2.0 diary to 3.0 records is `/upgrade`, not a bootstrap. Stop.
 - **Otherwise** go on.
 
 ## 2. Which files git tracks
@@ -77,7 +77,7 @@ In Shared, say once, before the first question, that the answers go into tracked
 
 ## 5. Write them
 
-Follow **session-historian**'s "With 3.0 records" for where each record goes and its format. Goals go in `goals/`, with `kind` `purpose`, `objective` (with `status`: `planned`, `in progress`, `done` or `dropped`) or `non-goal`, no `level` and no `index`; the body is the approved sentence alone. Ask, for each decision and lesson, whether it is a **principle**, to be shown in full at every start; otherwise `level` is `detail`. **Show every decision and lesson as it will be written, and write only what the user approves.** Update `state.md`: how the project stands goes in Current State, and work in progress or deferred in a note for today. In Hybrid, anything the user wants private goes in `state.md` and nowhere else; in Shared it goes nowhere. Then `memtoad check`, and `memtoad render`.
+Follow **session-historian** for where each record goes and its format. Goals go in `goals/`, with `kind` `purpose`, `objective` (with `status`: `planned`, `in progress`, `done` or `dropped`) or `non-goal`, no `level` and no `index`; the body is the approved sentence alone. Ask, for each decision and lesson, whether it is a **principle**, to be shown in full at every start; otherwise `level` is `detail`. **Show every decision and lesson as it will be written, and write only what the user approves.** Update `state.md`: how the project stands goes in Current State, and work in progress or deferred in a note for today. In Hybrid, anything the user wants private goes in `state.md` and nowhere else; in Shared it goes nowhere. Then `memtoad check`, and `memtoad render`.
 
 ## 6. Point the other memory at the diary
 

@@ -12,11 +12,10 @@ Before asking any questions, read these three files in order:
 2. `diary/lessons_learned.md`
 3. `diary/session_context.md`, or `diary/local/session_context.md` if `diary/local/` exists
 
-With 3.0 records (`diary/records/` or `diary/local/` exists), those are generated views: "Principles in force" and the Index are current, and "No longer in force" is history. Read a record in full when its Index line bears on the plan. Also read the open rows in `diary/records/queue.json` and `diary/local/queue.json` (`"state": "open"`): a rule named as `subject` is in doubt, so raise it as a question, not as a constraint.
+They are generated from the 3.0 records (if the project has a 1.x or 2.0 diary instead, say that `/upgrade` moves it to 3.0, and go on without the diary): "Principles in force" and the Index are current, and "No longer in force" is history. Read a record in full when its Index line bears on the plan. Also read the open rows in `diary/records/queue.json` and `diary/local/queue.json` (`"state": "open"`): a rule named as `subject` is in doubt, so raise it as a question, not as a constraint.
 
-With enhanced memory (`CLAUDE.md` contains `<!-- memtoad:store -->`), do not read the two big files whole: run the memstore command's `index`, read `diary/session_context.md`, then the digest paragraphs (or `get <pointer>` for the full entry) of the Index lines that bear on the plan, and `search "<topic>"` for anything the Index does not name.
 
-An entry labelled `superseded by <slug>` or `retired …` in its date parenthetical (or listed under "No longer in force" in the Index) is not a current constraint. Raise it only when the plan would repeat what it records as not having worked.
+An entry under "No longer in force" is not a current constraint. Raise it only when the plan would repeat what it records as not having worked.
 
 After reading, output 1–2 sentences naming any constraints, decisions, or patterns from the diary that are directly relevant to the stated task. This lets the user correct misreadings before the interrogation begins. If nothing in the diary bears on the task, skip this acknowledgment and proceed silently.
 

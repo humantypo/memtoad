@@ -5,6 +5,7 @@ Importing this module puts ../src on sys.path, so the tests run from a source ch
     python3 -m unittest discover -s memtoad/tests
 """
 
+import importlib.util
 import os
 import shutil
 import sys
@@ -16,6 +17,12 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 from memtoad import fmt  # noqa: E402
+
+# The independent comparison sits beside run.py, outside the package, and shares no code with it.
+_spec = importlib.util.spec_from_file_location(
+    "compare_migration", os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "compare_migration.py"))
+compare_migration = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(compare_migration)
 
 KIND_SUBDIR = {"decision": "decisions", "lesson": "lessons", "purpose": "goals", "objective": "goals",
                "non-goal": "goals", "carried": "carried"}

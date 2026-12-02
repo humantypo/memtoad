@@ -403,8 +403,8 @@ def committable_text(top):
     return found
 
 
-def migrated_tree(case):
-    """Migrate a Hybrid 2.0 diary whose ignored file is full of sentinels."""
+def sentinel_hybrid_20(case):
+    """A Hybrid 2.0 diary whose ignored file is full of sentinels: (its lines, a seeds file)."""
     case.ignore("diary/session_context.md\n")
     src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "nostore", "diary")
     shutil.copytree(src, case.diary, dirs_exist_ok=True)
@@ -418,6 +418,12 @@ def migrated_tree(case):
                                       "subject": "cache-is-per-endpoint"},
                                      {"file": "diary/architectural_decisions.md", "quote": "An odd trailing line",
                                       "found_by": "migration", "subject": "cache-is-per-endpoint"}]))
+    return lines, seeds
+
+
+def migrated_tree(case):
+    """Migrate a Hybrid 2.0 diary whose ignored file is full of sentinels."""
+    lines, seeds = sentinel_hybrid_20(case)
     out = os.path.join(case.tmp, "out")
     result = migrate.run(case.diary, out, date=DATE, seeds_path=seeds)
     case.assertEqual(result.errors, [])
@@ -427,6 +433,25 @@ def migrated_tree(case):
         if len(line.strip()) > 12:
             case.assertNotIn(line, tracked)
     return out
+
+
+def upgraded(case):
+    """Upgrade a Hybrid 2.0 install in place, as `memtoad upgrade --yes` does."""
+    from memtoad import upgrade
+    _, seeds = sentinel_hybrid_20(case)
+    backup = tempfile.mkdtemp(prefix="memtoad-backup-")  # outside the repository, as the default is
+    case.addCleanup(shutil.rmtree, backup)
+    seeds = shutil.move(seeds, backup)  # the owner's list isn't part of the project
+    git(case.top, "add", "-A")
+    git(case.top, "commit", "-qm", "2.0")
+    plan = upgrade.survey(case.diary, seeds=seeds, date=DATE, work=os.path.join(backup, "migrated"))
+    case.assertEqual(plan.blockers, [])
+    upgrade.apply(plan, os.path.join(backup, "b"))
+    report = check.run(case.diary)
+    case.assertEqual(report.errors, [])
+    # Only the unstaged .gitignore warning: seeded rows still quote records that hold their evidence.
+    case.assertEqual([p.message for p in report.warnings if ".gitignore" not in p.message], [])
+    return case.diary
 
 
 def hybrid_diary(case):
@@ -488,7 +513,7 @@ def packed(case):
 # holding records/ and local/. A live producer writes into the diary, so git says what is tracked; migrate's output is
 # a scratch tree, where records/ is.
 TRACKED_PRODUCERS = {"migrate": (migrated_tree, False), "render": (rendered_diary, True), "queue": (worked_queues, True),
-                     "pack": (packed, True)}
+                     "pack": (packed, True), "upgrade": (upgraded, True)}
 READ_ONLY = ("check",)  # commands that write nothing at all
 
 
@@ -514,6 +539,9 @@ class Sentinels(RepoCase):
 
     def test_pack(self):
         self.assert_separated("pack")
+
+    def test_upgrade(self):
+        self.assert_separated("upgrade")
 
     def test_the_live_oracle_sees_a_leak_outside_records(self):
         hybrid_diary(self)

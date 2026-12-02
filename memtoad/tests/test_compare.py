@@ -7,8 +7,8 @@ import shutil
 import subprocess
 import unittest
 
-import compare_migration
 import memtoad_testkit  # noqa: F401  (puts src on sys.path)
+from memtoad_testkit import compare_migration
 from memtoad import fmt
 from test_migrate import EXPORT, HAVE_GIT, NOSTORE, STORE, MigrateCase
 

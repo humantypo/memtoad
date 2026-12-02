@@ -9,6 +9,7 @@ Output the following list of available Memtoad commands directly — do not spaw
 Available Memtoad commands
 ────────────────────────────────────────
   /bootstrap          Set up Memtoad for this project and populate the diary
+  /upgrade            Move a 1.x or 2.0 install to a clean 3.0 one
   /startup            Load full project context at session start
   /committer          Update diary + commit staged changes atomically
   /session-historian  Write diary entries for the current session (runs inline)

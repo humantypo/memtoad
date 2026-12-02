@@ -2,7 +2,7 @@
 
 Persistent, readable project memory for Claude Code. Three markdown files. Eight skills. No cloud sync. Integrated with `/grill-me` logic to bring real-world longitudinal awareness to Claude Code interactions.
 
-> **`release/3.0`, in development.** This branch's skills also handle 3.0 records, described with each skill below and in [docs/memtoad-3.0-design.md](docs/memtoad-3.0-design.md). `/bootstrap` sets up 3.0 records only, so it no longer offers enhanced memory, and `/tidy` is retired. Everything else on this page describes 2.0 diaries, which go on working; it is rewritten for the release.
+> **`release/3.0`, in development.** This branch's skills read 3.0 records only ([docs/memtoad-3.0-design.md](docs/memtoad-3.0-design.md)). In a project with a 1.x or 2.0 diary they say so and stop: [`/upgrade`](#upgrade--moves-a-1x-or-20-install-to-30) moves it to a clean 3.0 install. `/bootstrap` sets up 3.0 records only, enhanced memory is gone, and `/tidy` is retired. Most of the rest of this page still describes 2.0 and is rewritten for the release.
 
 > **2.0: a diary that stays trustworthy for the life of a project**
 > - **Enhanced memory (optional, since 1.4).** A local, git-tracked database (`diary/memstore/`) keeps the exact full text of every architectural decision and lesson. Each session reads a compact Index instead of the whole diary and fetches a full entry only when it needs one. Entries can stay detailed, and the diary can keep growing for the life of the project without overflowing the context window. It is off by default. Turn it on with `/bootstrap`; see [Enable enhanced memory](#enable-enhanced-memory-optional).
@@ -143,6 +143,7 @@ memtoad/
 │   └── check-diary-staged.sh       # PreToolUse: denies `git commit` until diary/ is staged
 ├── skills/
 │   ├── bootstrap/SKILL.md          # sets up + populates diary for a project
+│   ├── upgrade/SKILL.md            # moves a 1.x or 2.0 install to a clean 3.0 one
 │   ├── startup/SKILL.md            # reads 3 diary files, synthesizes a briefing; with 3.0 records, the queue first
 │   ├── session-historian/SKILL.md  # writes diary entries at end of session
 │   ├── grill-me/SKILL.md           # interrogates a plan informed by project context
@@ -152,6 +153,7 @@ memtoad/
 │   └── list/SKILL.md               # lists all available memtoad commands
 ├── commands/
 │   ├── bootstrap.md
+│   ├── upgrade.md
 │   ├── startup.md
 │   ├── session-historian.md
 │   ├── grill-me.md
@@ -162,8 +164,9 @@ memtoad/
 ├── memtoad/                        # 3.0 records tool, in development on release/3.0 (stdlib only, Python 3.9+)
 │   ├── pyproject.toml
 │   ├── run.py                      # runs the tool from the plugin, nothing installed
-│   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`, `memtoad queue`, `memtoad pack`
-│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries; compare_migration.py checks a migrated tree independently
+│   ├── compare_migration.py        # checks a migrated tree against its 2.0 diary, sharing no code with the tool; `upgrade` runs it
+│   ├── src/memtoad/                # record and queue formats, `memtoad check` (with the mode and scope rules), `memtoad migrate` (to a scratch tree, labels and seeded queue rows), `memtoad render`, `memtoad queue`, `memtoad pack`, `memtoad upgrade`
+│   └── tests/                      # python3 -m unittest discover -s memtoad/tests (runs on the 3.9 floor); fixtures/ holds synthetic 2.0 diaries and the 1.x installer's skill copies
 ├── memstore/                       # optional enhanced-memory package (pip install from this subdirectory)
 │   ├── pyproject.toml
 │   ├── src/memstore/               # store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
@@ -364,6 +367,23 @@ Run once in a project after installing the plugin. It sets up **3.0 records**, a
 
 ---
 
+### `upgrade` — moves a 1.x or 2.0 install to 3.0
+
+Run once in a project that has a 1.x or 2.0 diary, after updating the plugin. When it is done, nothing from the earlier versions is left in the project.
+
+1. **Says what it will do, and does nothing yet.** It migrates the diary into a scratch directory and checks the result twice: with `memtoad migrate`'s own check, and with an independent comparison that shares no code with it. Then it lists what it will create, delete and edit, and what it leaves for you.
+2. **Stops instead of guessing.** It stops when a file it would replace has uncommitted changes, when a 2.0 store hasn't been exported (the skill runs `check-pointers` and `export` with the memstore command in `CLAUDE.md`, once you agree), when the store holds rows that aren't diary entries (deleting them takes your explicit `--drop-store`), or when the migration finds anything it can't account for.
+3. **Does it, once you agree.** Every file it changes or deletes is copied to a backup outside the project first (by default `~/.memtoad/backups/<project>-<time>/`, with the migration report). It writes the records, checks them again in place, then deletes the 2.0 diary files and store, the 1.x installer's project copies of the skills (only copies identical to what it shipped), `MEMTOAD_INIT.md` and the 1.x hook's `historian_state.json`. It updates `.gitignore` (in Hybrid, `diary/local/` instead of `diary/session_context.md`), the Project Memory section of `CLAUDE.md`, and `.gitattributes`, then renders the views and runs `memtoad check`. If anything fails, every byte goes back.
+4. **Run again, it says there is nothing to do,** or lists what it left for you, such as a skill copy you edited or a `CLAUDE.md` section you rewrote.
+
+Commit everything it changed in one commit. It never commits.
+
+**File**: `skills/upgrade/SKILL.md`, which runs `memtoad upgrade` (add `--yes` to do it).
+
+**When to invoke**: once, after updating the plugin to 3.0 in a project with a 1.x or 2.0 diary.
+
+---
+
 ### `startup` — loads diary at session start
 
 Spawns a subagent to read all three diary files and synthesize a briefing. Runs from cold — the main conversation has no context yet, so spawning is appropriate here. Entries labelled `superseded by` or `retired` are read as history, never as current rules.
@@ -522,7 +542,8 @@ Each skill has a corresponding command wrapper in `commands/` that enables it as
 
 | Command | What it does |
 |---|---|
-| `/bootstrap` | Set up + populate diary for this project; opt in to enhanced memory |
+| `/bootstrap` | Set up 3.0 records for this project and write the first ones |
+| `/upgrade` | Move a 1.x or 2.0 install to a clean 3.0 one; says what it will do first |
 | `/startup` | Load full project context at session start |
 | `/committer` | Update + stage the diary before a commit |
 | `/session-historian` | Write diary entries for the current session |

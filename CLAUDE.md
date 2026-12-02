@@ -20,6 +20,7 @@ hooks/
   check-diary-staged.sh               — PreToolUse: denies git commit until diary/ is staged
 skills/
   bootstrap/SKILL.md                  — project setup + diary population
+  upgrade/SKILL.md                    — moves a 1.x or 2.0 install to a clean 3.0 one
   startup/SKILL.md                    — session context loader
   session-historian/SKILL.md          — diary writer
   grill-me/SKILL.md                   — plan interrogator
@@ -29,7 +30,7 @@ skills/
   list/SKILL.md                       — command listing
 commands/
   bootstrap.md / startup.md / ...     — slash command wrappers
-memtoad/                              — 3.0 records tool, in development (stdlib only, Python 3.9+): src/memtoad/ (formats, check with the mode and scope rules, migrate to a scratch tree with labels and seeded queue rows, render, queue actions, pack), run.py (runs it from the plugin, nothing installed), tests/ (python3 -m unittest discover -s memtoad/tests; PYTHONPATH=memstore/src adds the 2.0 parser parity test)
+memtoad/                              — 3.0 records tool, in development (stdlib only, Python 3.9+): src/memtoad/ (formats, check with the mode and scope rules, migrate to a scratch tree with labels and seeded queue rows, render, queue actions, pack, upgrade), run.py (runs it from the plugin, nothing installed), compare_migration.py (the independent comparison upgrade runs; no shared code), tests/ (python3 -m unittest discover -s memtoad/tests; PYTHONPATH=memstore/src adds the 2.0 parser parity test)
 memstore/                             — optional Python package for enhanced memory (pip install from the git subdirectory)
   src/memstore/                       — store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
   tests/                              — python -m pytest memstore/tests (stub embedder, no model download)
