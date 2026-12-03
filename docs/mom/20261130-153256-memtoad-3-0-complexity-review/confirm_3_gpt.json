@@ -1,0 +1,271 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F7",
+      "interpretation_correct": "yes",
+      "resolution": "rejected_justified",
+      "comment": ""
+    },
+    {
+      "id": "grok:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F10",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F11",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F12",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "The new \u00a76 table does add verdicts for the five post-revision-4 fixes, but it still does not provide a verdict for every unreviewed build change listed in history \u00a74. For example, several step-2 decisions (the moved cut-over/--apply decision, missing-slug and undated-entry handling, session-context mapping, and report treatment) have no explicit \u00a76 verdict."
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F10",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F11",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F12",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F13",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F14",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F15",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N9",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-grok:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r2-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [],
+  "overall": "not_converged",
+  "summary": "The revised audit handles nearly all findings coherently and makes its proposed design changes conditional on owner approval. It still does not meet the requested every-change review-status accounting: \u00a76 omits verdicts for multiple unreviewed decisions enumerated in history \u00a74."
+}

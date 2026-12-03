@@ -10,7 +10,5 @@ build/
 *.swp
 *~
 
-# Memtoad [mode: hybrid]
-MEMTOAD_INIT.md
-diary/session_context.md
-# End Memtoad
+# Memtoad
+diary/local/

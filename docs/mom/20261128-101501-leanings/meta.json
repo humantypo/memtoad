@@ -1,0 +1,21 @@
+{
+  "artifact": "docs/memtoad-3.0-leanings.md",
+  "brief": "Five implementation leanings that fill gaps in the agreed Memtoad 3.0a design (attached, with its history). Built and used by one solo owner on a public plugin repo; the design history shows the author tends to overbuild and that the owner tends to accept the author's recommendations, so be skeptical of anything heavier than the gap needs. Decision asked: for each leaning L1-L5, accept, change, or replace it, without reintroducing an alternative the history already rejected unless you answer its stated reason.",
+  "context": [
+    "docs/memtoad-3.0-design.md",
+    "docs/memtoad-3.0-design-history.md",
+    "docs/memtoad-3.0-leanings-facts.md"
+  ],
+  "reviewers": {
+    "grok": {
+      "provider": "xai",
+      "model": "grok-4.6"
+    },
+    "gpt": {
+      "provider": "openai",
+      "model": "gpt-5.6-terra",
+      "reasoning_effort": "high"
+    }
+  },
+  "started": "2026-11-28T10:15:01"
+}

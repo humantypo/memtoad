@@ -1,0 +1,149 @@
+{
+  "verdicts": [
+    {
+      "id": "grok:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F4",
+      "interpretation_correct": "yes",
+      "resolution": "inadequate",
+      "comment": "Mechanical compaction\u2192principle/detail does not make 3.0 views equal stock 2.0 startup: 2.0 shows compacted digests, 3.0 shows Index lines. A shadow mismatch is still not diagnostic of migration loss, which was the original defect. The suggested unset-level / render-all-text comparison was not used."
+    },
+    {
+      "id": "grok:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "grok:F8",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F4",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F5",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F6",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "gpt:F7",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-grok:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N1",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N2",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    },
+    {
+      "id": "r1-gpt:N3",
+      "interpretation_correct": "yes",
+      "resolution": "adequate",
+      "comment": ""
+    }
+  ],
+  "new_issues": [
+    {
+      "quote": "The shadow render compares against stock 2.0 startup content for the same diary, not against a local wrapper's output. A difference is then a migration error, not an altitude choice.",
+      "issue": "3.0 views cannot equal stock 2.0 startup: compacted entries are digests there and Index lines here, and L6 also injects a 'Carried over from 2.0' section into views. Shadow diffs therefore still mix format, carried text, and real loss, so the check L3 claims is diagnostic is not, including on the store-backed installs exit criterion 1 depends on.",
+      "severity": "critical"
+    },
+    {
+      "quote": "When it converges and the owner approves it, the design doc becomes revision 5 with these exact changes, and until then this file governs where they differ:",
+      "issue": "The list is not exact. It omits the diary/local/ two-root layout, Hybrid/Private placement of misses.md and session_context.md (design \u00a74.9 still tracks misses.md), pack --at/--worktree mode behavior, and the Hybrid/Private exception to \u00a74.5 'state.md history is git'. Applying only the listed edits would leave those contradictions.",
+      "severity": "major"
+    },
+    {
+      "quote": "The decisions and reasons, including deliberate non-promotions, go in that session's state entry and so stay in git history (local history in Hybrid and Private).",
+      "issue": "In Hybrid and Private, state.md is gitignored, so these reasons are not in git history. 'Local history' is undefined.",
+      "severity": "minor"
+    }
+  ],
+  "overall": "not_converged",
+  "summary": "Most findings were read correctly and fixed, including Shared-only local-scope, packaging, format, hook, skills, and the second-pilot/Install A path. Convergence is blocked by L3\u2019s claim that a shadow diff is a migration error: 3.0 Index lines and L6 carried sections cannot match stock 2.0 startup (digests), and the promised \u2018exact\u2019 design-rev-5 edit list is incomplete relative to L2."
+}

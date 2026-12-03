@@ -1,0 +1,191 @@
+{
+  "round": 1,
+  "disputed": 3,
+  "total": 9,
+  "table": [
+    {
+      "id": "grok:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F2",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": "The provenance exception is a lighter consistent alternative to copying converted flag text into carried records, and L6 now accounts for the flag line exactly once."
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F3",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "Global uniqueness prevents duplicate display, but no collision rule reconciles it with L6's requirement that a Hybrid compaction flag become a local-queue row with that flag as evidence. If the tracked row is written first for the same key, the local flag cannot produce its required local row or evidence."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "grok:F4",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F5",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F6",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "The mode table is correct, but L4 still says startup opens rows from \u201cboth queues\u201d and explicitly includes tracked rows in Private. This contradicts the table's Private-only local queue."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "gpt:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "The global key, cross-queue lookup, and first-writer placement resolve the ambiguity in isolation, but the deliberate refusal to merge or otherwise map later discoveries leaves the tracked-row/local-compaction-flag collision unsatisfied under L6's source-scope and evidence rules."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "gpt:F2",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F3",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    }
+  ],
+  "new_issues": {
+    "grok": [
+      {
+        "quote": "Producers and `check` look in both queues. An override already open in one queue gets no second row in the other",
+        "issue": "This assumes two queues, against the new mode table and 'No empty second queue is created.' The governing \u00a74.2 line 'global across both queues' has the same fault. Shared/Private check and bootstrap can still disagree about a missing second file \u2014 the grok:F6 hole, reopened by the uniqueness wording.",
+        "severity": "major"
+      },
+      {
+        "quote": "open rows from both queues first (tracked and, in Hybrid and Private, local)",
+        "issue": "L4 still always names a tracked queue. Private has none. The L2 table was added; this line was not brought into line with it.",
+        "severity": "minor"
+      }
+    ],
+    "gpt": [
+      {
+        "quote": "Compaction flags become open rows in the queue of their source file's scope: the tracked queue in Shared, the local queue in Hybrid.",
+        "issue": "This conflicts with the global first-writer rule for the exact Hybrid collision identified in grok:F3. When an open tracked row with the same key already exists, the local compaction flag creates no local row and cannot be retained as that row's local-scope evidence. The migration coverage mapping and the required source-scope placement are then unspecified.",
+        "severity": "major"
+      },
+      {
+        "quote": "**startup:** open rows from both queues first (tracked and, in Hybrid and Private, local), each with its actions (\"draft the restatement now\" for restate), then",
+        "issue": "This still requires a tracked queue at Private startup despite L2's table specifying that Private has only local/queue.json. It also retains the misleading unconditional \u201cboth queues\u201d wording for Shared.",
+        "severity": "minor"
+      }
+    ]
+  },
+  "overall": {
+    "grok": "not_converged",
+    "gpt": "not_converged"
+  },
+  "unusable_reviewers": []
+}

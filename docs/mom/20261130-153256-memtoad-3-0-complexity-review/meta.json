@@ -1,0 +1,21 @@
+{
+  "artifact": "docs/memtoad-3.0-complexity-review.md",
+  "brief": "A complexity audit of memtoad 3.0a, half built, written by its author for its only owner and user, who worries it is becoming infrastructure for its own sake. Decision asked: for each mechanism (B1-B20, N1-N8), keep, simplify or cut, before the remaining steps are built and a pilot starts. Judge by evidence that the failure happened or plausibly will for one owner with three diaries; code already written is not a reason to keep anything. But don't cut what the owner's hard requirements need: no known override is ever lost, existing installs migrate without losing information, and memory is readable by any model. Also flag any proposed cut that would break one of those, and any unreviewed design change (history section 4) that is wrong.",
+  "context": [
+    "docs/memtoad-3.0-design.md",
+    "docs/memtoad-3.0-design-history.md"
+  ],
+  "reviewers": {
+    "grok": {
+      "provider": "xai",
+      "model": "grok-4.6"
+    },
+    "gpt": {
+      "provider": "openai",
+      "model": "gpt-5.6-terra",
+      "reasoning_effort": "high"
+    }
+  },
+  "started": "2026-11-30T15:32:56",
+  "questions": "scratchpad/questions.md"
+}

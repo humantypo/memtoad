@@ -1,0 +1,146 @@
+[
+  {
+    "id": "grok:F1",
+    "quote": "- `queue.yaml` becomes `queue.json`, and queue evidence must be verbatim from named records;\n  - in Hybrid, compaction flags are not converted automatically (L6).",
+    "issue": "This governing change-list still states the two rules round 3 rejected. The unreviewed fixes (and L2/L6 bodies) now convert Hybrid flags into local queue rows and allow evidence from same-scope `carried` records, not only named records. The file says it governs where it differs from the design, but it now differs from itself.",
+    "why_it_matters": "An implementer or a later design-rev-5 edit that follows the section index will rebuild the disputed Hybrid-exception and the Shared migrate-then-check deadlock. Fixes 2 and 3 do not close round 3 until this list matches them.",
+    "severity": "critical",
+    "suggested_fix": "Rewrite the \u00a74.2 bullets to: evidence must occur verbatim in a record of the row's own scope (including `carried`); Hybrid compaction flags are converted into `local/queue.json` rows, not tracked rows. Point \u00a74.8's 'Hybrid compaction-flag rule' at that same sentence.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F2",
+    "quote": "Every non-blank line of every 2.0 diary file must be accounted for in the report, as one of three things:\n  - (a) carried verbatim into a named record;\n  - (b) converted, either a 2.0 heading label into front matter or a compaction flag into a queue row, with the mapping listed;\n  - (c) **unmapped**.",
+    "issue": "The trichotomy is exclusive ('one of three'), and (b) accounts for a compaction-flag line as converted-into-a-row. Unmapped-only text is what goes into the per-file `carried` record. That means flag lines need not appear in `records/carried/session_context.md` / `local/carried/session_context.md`. Fix 3's evidence home ('Shared flag rows quote `records/carried/session_context.md`') then does not exist, and `check` deadlocks again on the pilot path.",
+    "why_it_matters": "The Shared evidence deadlock was a round-3 major. The body paragraphs assume flag text is in `carried`; the coverage rule can drop it. Two readings, one of which reopens grok's second new issue and gpt's second new issue.",
+    "severity": "major",
+    "suggested_fix": "Make line accounting non-exclusive for derived artifacts: every line is (a), (b-heading), or (c\u2192carried); a compaction flag is an extra derived queue row and the flag line is still copied into that source file's `carried` record so evidence can quote it. Say so in one place, not in conflicting paragraphs.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F3",
+    "quote": "A local row may name tracked records, because relations from local to tracked are allowed.",
+    "issue": "L1 still requires 'one open row per key' with no per-queue qualifier. Hybrid migration can emit a tracked prose-override row and a local compaction-flag row that share `(subject, by: null)`. `check` is unspecified: global uniqueness fails migration; per-queue uniqueness shows the same override twice at startup, and applying one does not close the other. Applying the local row restates a tracked record while the applied history stays gitignored, so `pack --at` never sees it.",
+    "why_it_matters": "Fix 2 introduces a second queue that can name tracked subjects. Without a stated invariant, Hybrid (this repo's real case) either fails `check` after migrate or silently splits one override across scopes\u2014the failure mode the local queue was added to avoid.",
+    "severity": "major",
+    "suggested_fix": "State that uniqueness is per queue, not global. Add one Hybrid rule: startup still shows both; applying/dismissing does not auto-close the other row; `pack --at` includes only the tracked queue. Do not add cross-queue auto-resolution.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F4",
+    "quote": "- **Hybrid:** in `local/`, three files:\n    - `state.md`, the source of what 2.0 kept in the ignored `session_context.md`;\n    - its rendered view `session_context.md`;\n    - `misses.md`, which is new and built from session events.",
+    "issue": "After fixes 2 and 5 this list is false. Hybrid `local/` also has `queue.json`, `.render-manifest.json`, and `carried/`. The 'also keeps' sentence does not replace the 'three files' claim. L2's 'no local kind (state, misses) can be a subject\u2026' parenthetical also omits `carried`.",
+    "why_it_matters": "Same leftover-claim pattern grok already flagged for 'reproduces 2.0'. The sentinel test ('every local file') and bootstrap layout will miss the new files if they follow this list.",
+    "severity": "minor",
+    "suggested_fix": "Replace 'three files' with the full Hybrid `local/` set, and list `carried` among kinds that cannot be relation targets.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F5",
+    "quote": "- **\u00a74.6:**\n  - `reviews.yaml` becomes `reviews.json`;\n  - in Hybrid, `pack --at` holds tracked content only, and `--worktree` is written outside the repo;\n  - in Private, only `--worktree` exists.",
+    "issue": "Design \u00a74.6 still requires the pack to contain every open queue row. The change list never says which queue(s) `--at` vs `--worktree` include. Combined with \u00a73 dropping 'and in every review pack' from the override promise, Hybrid local flag rows have no specified pack path.",
+    "why_it_matters": "Round 3 asked that known overrides remain rows with actions, including for reviewers. Startup (fix 4) covers the working agent; pinned packs on Hybrid still omit the new local queue unless this is written down.",
+    "severity": "minor",
+    "suggested_fix": "One line: `pack --at` includes the tracked queue only; `pack --worktree` includes both queues (Private: the local queue). Keep the \u00a73 promise as startup-first, and point pack completeness at this line.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "grok:F6",
+    "quote": "startup: open rows from both queues first (tracked and, in Hybrid and Private, local)",
+    "issue": "\u00a73 says 'There are two queues' unconditionally. Shared has no local queue; Private has no tracked queue. 'Both' is wrong in two of three modes.",
+    "why_it_matters": "Does not reopen a dispute, but bootstrap/`check`/startup will disagree about whether empty extra queues must exist.",
+    "severity": "minor",
+    "suggested_fix": "Mode table: Shared reads `records/queue.json` only; Hybrid reads both; Private reads `local/queue.json` only. Do not create a dummy second queue.",
+    "raised_by": "grok"
+  },
+  {
+    "id": "gpt:F1",
+    "quote": "**One open row per (subject, by),** with `subject: null` rows keyed by `by` alone, so they never collide with a retirement row.",
+    "issue": "The new two-queue model does not say whether this uniqueness invariant is global across `records/queue.json` and `local/queue.json`, or separately enforced per queue. That matters because the fix explicitly permits the same tracked records to be named by a local row: \u201cA local row may name tracked records, because relations from local to tracked are allowed.\u201d A local compaction row and a tracked capture, migration, or review row can therefore describe the same `(subject, by)` pair.",
+    "why_it_matters": "If uniqueness is per queue, startup can present duplicate unresolved work items for the same override, undermining the stated one-row invariant and allowing conflicting dispositions. If it is global, producers and `check` must inspect both roots and need a defined rule for which scope owns the row when the evidence available in each scope differs. The unreviewed local-queue fix introduces this ambiguity.",
+    "severity": "major",
+    "suggested_fix": "Define the key explicitly as either global or scope-qualified. Prefer a global `override_key` derived from `(subject, by)` (or `by` for unresolved rows), require `check` and all producers to inspect both queues, and specify placement and merge behavior: retain one row in the least-shared scope that can contain its evidence, merge later discoveries into that row, and do not create a second row.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F2",
+    "quote": "**Compaction flags become open rows in the queue of their source file's scope:**\n  - **Shared:** the tracked queue. The flag text is carried in `records/carried/session_context.md` and quoted as evidence from there.\n  - **Hybrid:** the local queue. The flag text is carried in `local/carried/session_context.md`.",
+    "issue": "This resolves the evidence deadlock by treating each converted compaction-flag line as both a category-(b) conversion into a queue row and material copied into a `carried` record. But the coverage rule says each old non-blank line is accounted for \u201cas one of three things,\u201d and defines carried records as the home for \u201cunmapped\u201d text. The proposal neither defines this intentional double-accounting nor explains why text already sorted into a queue should be displayed as \u201cCarried over from 2.0, not yet sorted.\u201d",
+    "why_it_matters": "The coverage report cannot honestly enforce its claimed exclusive accounting categories, and implementations may either reject valid migrations as duplicate mappings or silently double-count lines. It also adds a durable duplicate record and rendered carried section solely to satisfy the new evidence invariant; on customized installs this can produce avoidable clutter in packs and views. This is heavier than necessary for preserving and validating the flag text.",
+    "severity": "major",
+    "suggested_fix": "Choose and document one model. The lighter option is a narrow migration-evidence exception: a compaction row retains its verbatim flag text plus source-file/line provenance, and `check` accepts that evidence after verifying it came from a same-scope migrated source; do not create a carried record for an otherwise converted flag. Alternatively, retain the copy but explicitly add a fourth/dual classification such as `converted-and-preserved-for-evidence`, exclude it from the \u201cnot yet sorted\u201d carried section, and make the report count it once.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "gpt:F3",
+    "quote": "- In Private, only `--worktree` exists.",
+    "issue": "This does not reconcile Private mode with the inherited review-baseline rule: `--since` defaults to \u201cthe most recent review at a commit,\u201d while a worktree review \u201cdoesn't move the commit baseline.\u201d In Private, all records and `reviews.json` are local and no `--at <commit>` pack exists, so there can never be the required review-at-a-commit baseline.",
+    "why_it_matters": "Private users have no specified behavior for incremental packs or for `--since`: they may get a full pack forever, an error, or an implementation-specific interpretation. This is a new mode-specific hole introduced by restating \u00a74.6 around worktree-only Private packs, and it weakens the claim that the mode has a complete local pack workflow.",
+    "severity": "minor",
+    "suggested_fix": "State that Private `pack --worktree` is always a full pack and rejects `--since`, or define a Private-only local review baseline using a prior content hash plus a retained snapshot/diff basis. Keep the commit-only baseline rule for Shared and Hybrid `--at` packs.",
+    "raised_by": "gpt"
+  },
+  {
+    "id": "r1-grok:N1",
+    "raised_by": "grok",
+    "severity": "major",
+    "quote": "Producers and `check` look in both queues. An override already open in one queue gets no second row in the other",
+    "issue": "This assumes two queues, against the new mode table and 'No empty second queue is created.' The governing \u00a74.2 line 'global across both queues' has the same fault. Shared/Private check and bootstrap can still disagree about a missing second file \u2014 the grok:F6 hole, reopened by the uniqueness wording.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-grok:N2",
+    "raised_by": "grok",
+    "severity": "minor",
+    "quote": "open rows from both queues first (tracked and, in Hybrid and Private, local)",
+    "issue": "L4 still always names a tracked queue. Private has none. The L2 table was added; this line was not brought into line with it.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-gpt:N1",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "Compaction flags become open rows in the queue of their source file's scope: the tracked queue in Shared, the local queue in Hybrid.",
+    "issue": "This conflicts with the global first-writer rule for the exact Hybrid collision identified in grok:F3. When an open tracked row with the same key already exists, the local compaction flag creates no local row and cannot be retained as that row's local-scope evidence. The migration coverage mapping and the required source-scope placement are then unspecified.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r1-gpt:N2",
+    "raised_by": "gpt",
+    "severity": "minor",
+    "quote": "**startup:** open rows from both queues first (tracked and, in Hybrid and Private, local), each with its actions (\"draft the restatement now\" for restate), then",
+    "issue": "This still requires a tracked queue at Private startup despite L2's table specifying that Private has only local/queue.json. It also retains the misleading unconditional \u201cboth queues\u201d wording for Shared.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-grok:N1",
+    "raised_by": "grok",
+    "severity": "major",
+    "quote": "Because its text is local, it is kept verbatim in `local/carried/session_context.md` with the note \"covered by row <id>\", so nothing is lost and no local text enters the tracked row. Notes like this are listed apart from the \"not yet sorted\" text.",
+    "issue": "A compaction-flag line is counted as exclusive (b) and also written into a carried record whose stated purpose is unmapped (c) text. That contradicts L6's 'exactly one category' / L2's '`carried/`, for unmapped text' and is heavier than listing the mapping in the coverage report (originals are already kept). Implementers can treat the line as (c), double-count it, or show already-mapped text under 'not yet sorted'.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-grok:N2",
+    "raised_by": "grok",
+    "severity": "major",
+    "quote": "compaction flags become rows in the queue of their source file's scope, Hybrid included (L6).",
+    "issue": "The governing change-list states an unconditional source-scope row, but L6 collision creates no local row. Same leftover-list pattern as grok:F1: following \u00a74.2 without the L6 exception rebuilds a second row for one override.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  },
+  {
+    "id": "r2-gpt:N1",
+    "raised_by": "gpt",
+    "severity": "major",
+    "quote": "compaction flags become rows in the queue of their source file's scope, Hybrid included (L6).",
+    "issue": "This governing \u00a74.2 statement conflicts with L6's Hybrid collision rule: when the key already has an open tracked row, the local flag gets no local/source-scope row and is instead mapped to the tracked row. The exception is important to global-key behavior and must be included in, or explicitly qualified by, the governing change list.",
+    "why_it_matters": "",
+    "suggested_fix": ""
+  }
+]

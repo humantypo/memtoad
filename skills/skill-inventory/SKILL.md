@@ -5,8 +5,7 @@ description: Inventory every skill visible in this environment — classify each
 
 Use the Agent tool to spawn a `general-purpose` subagent with the prompt below. This is a
 cold filesystem sweep independent of the current conversation — spawning protects the
-main context window from the volume of files read, the same reason `startup` spawns
-rather than running inline.
+main context window from the volume of files read.
 
 Prompt to give the subagent:
 

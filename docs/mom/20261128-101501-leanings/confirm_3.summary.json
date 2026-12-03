@@ -1,0 +1,500 @@
+{
+  "round": 3,
+  "disputed": 2,
+  "total": 26,
+  "table": [
+    {
+      "id": "grok:F1",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F1",
+        "interpretation_correct": "yes",
+        "resolution": "rejected_justified",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F2",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F3",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F4",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F5",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F6",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F6",
+        "interpretation_correct": "yes",
+        "resolution": "rejected_justified",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F7",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "grok:F8",
+      "decision": "accepted",
+      "grok": {
+        "id": "grok:F8",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "grok:F8",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F1",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F2",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F3",
+      "decision": "partially_accepted",
+      "grok": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F3",
+        "interpretation_correct": "yes",
+        "resolution": "rejected_justified",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F4",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F4",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F5",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F5",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F6",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F6",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "gpt:F7",
+      "decision": "accepted",
+      "grok": {
+        "id": "gpt:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "gpt:F7",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-grok:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-grok:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-grok:N3",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-grok:N3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-grok:N3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-gpt:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-gpt:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-gpt:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-gpt:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r1-gpt:N3",
+      "decision": "accepted",
+      "grok": {
+        "id": "r1-gpt:N3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r1-gpt:N3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r2-grok:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-grok:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r2-grok:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-grok:N2",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "The revised list adds the omissions raised, but still calls itself the complete \u00a73 change while only adding a privacy non-promise. It does not qualify or replace \u00a73's tracked-queue and portable-shared-source promises, which Hybrid and especially Private no longer meet."
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "r2-grok:N3",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-grok:N3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-grok:N3",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    },
+    {
+      "id": "r2-gpt:N1",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "inadequate",
+        "comment": "The conflict is closed by not converting Hybrid flags, but that silently excepts them from the \u00a73 promise that every known override (including compaction flags) is a tracked queue row with actions. The design-change list patches \u00a74.2/\u00a74.8 only; L4's startup skill never specifies listing local carried flags, so the substitute path is unspecified."
+      },
+      "gpt": {
+        "id": "r2-gpt:N1",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "DISPUTED"
+    },
+    {
+      "id": "r2-gpt:N2",
+      "decision": "accepted",
+      "grok": {
+        "id": "r2-gpt:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "gpt": {
+        "id": "r2-gpt:N2",
+        "interpretation_correct": "yes",
+        "resolution": "adequate",
+        "comment": ""
+      },
+      "status": "agreed"
+    }
+  ],
+  "new_issues": {
+    "grok": [
+      {
+        "quote": "Compaction flags in Hybrid: a flag written in the ignored `session_context.md` is not converted into a tracked queue row. It is carried, verbatim, in `local/carried/session_context.md`, and startup lists it there.",
+        "issue": "This recreates the motivating 2.0 failure (flags sit in session_context and are never queued) for Hybrid, while \u00a73 still promises every known override is a tracked queue row shown first with actions. The \u00a73 design-change bullet only adds the writing-rule non-promise; L4's startup skill lists queue rows, objectives, then views, and never mentions these flags.",
+        "severity": "major"
+      },
+      {
+        "quote": "`check` verifies that each `evidence` string occurs verbatim in a tracked record the row names.",
+        "issue": "Applied in every mode, this cannot validate the design's Shared compaction-flag rows (L6: 'In Shared, flags become open rows as designed'). Flag text is advice in session_context, not in the named records \u2014 including on Shared Install B, the actual pilot \u2014 so migrate-then-check is a deadlock unless the evidence rule is weakened or flag evidence is given another home.",
+        "severity": "major"
+      },
+      {
+        "quote": "Migration assigns levels mechanically, so the render reproduces stock 2.0 startup.",
+        "issue": "The next paragraph correctly says a 3.0 view cannot equal 2.0 startup (Index lines vs digests, plus carried text). The leftover 'reproduces stock 2.0 startup' claim is now false; mechanical levels only keep currently-full entries as principles.",
+        "severity": "minor"
+      },
+      {
+        "quote": "Tracked record text is shared knowledge, as in 2.0 Hybrid: decisions, lessons and goals were already tracked there.",
+        "issue": "2.0 Hybrid tracked decisions and lessons only; goals did not exist. The claim that 3.0a does not widen tracked record text is false for goals.",
+        "severity": "minor"
+      },
+      {
+        "quote": "there is one manifest per root.",
+        "issue": "L2's Hybrid local/ list is only state.md, session_context.md, and misses.md \u2014 no local manifest \u2014 so overwrite protection and 'one manifest per root' are unspecified for the local view.",
+        "severity": "minor"
+      }
+    ],
+    "gpt": [
+      {
+        "quote": "**\u00a73 (promises):** add the Hybrid/Private non-promise: tracked record text is protected only by a writing rule (L2).",
+        "issue": "This is not a sufficient \u00a73 revision. The unchanged design promise says every known override is a row in a tracked queue and that the records, views, status blocks, and review pack form one portable source. Under the proposed modes, Private has no tracked queue or commit-pinned pack, and Hybrid retains ignored compaction flags only as local carried text until an owner manually creates a row. The proposal must explicitly qualify these promises by mode or replace them with an honest mode-specific promise.",
+        "severity": "major"
+      },
+      {
+        "quote": "It is carried, verbatim, in `local/carried/session_context.md`, and startup lists it there. The owner turns one into a row as an owner act (`found_by: owner`), with evidence quoted from the tracked records involved, not from the flag. In Shared, flags become open rows as designed.",
+        "issue": "The Shared migration path remains unspecified under the new evidence invariant. L2 requires every tracked queue evidence string to occur verbatim in a named record, but a compaction flag is session-context text and no rule says how its evidence is replaced with a qualifying record quote. As written, Shared conversion either fails `memtoad check` or uses the flag as evidence contrary to L2.",
+        "severity": "major"
+      },
+      {
+        "quote": "**Its place in views:** a `carried` record can't be a relation target. The views and the pack show it under \"Carried over from 2.0, not yet sorted\" until the owner sorts it into records or retires it.",
+        "issue": "This is overbroad for local carried records. In Hybrid, tracked views and `pack --at` are prohibited from reading local records, so ignored-source carried text cannot be shown in those outputs. The text needs to distinguish tracked carried records from local carried records, which may appear only in local views and `pack --worktree`.",
+        "severity": "minor"
+      }
+    ]
+  },
+  "overall": {
+    "grok": "not_converged",
+    "gpt": "not_converged"
+  },
+  "unusable_reviewers": []
+}

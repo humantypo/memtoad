@@ -1,5 +1,5 @@
 ---
-description: Update and stage the diary before a commit — picks LIGHTWEIGHT or FULL session-historian mode from what is staged and the shared review cadence. Does not commit. Run after tests pass.
+description: Get the diary ready for a commit — check, render and stage diary/. Does not commit. Run after tests pass.
 ---
 
-Invoke the committer skill. Check what is staged, determine LIGHTWEIGHT or FULL session-historian mode (from the staged files and the `Last full review:` line plus git), update the diary, and stage diary changes. Do not commit; a plugin hook checks that diary/ is staged before `git commit` runs.
+Invoke the committer skill, inline. Do not commit; a plugin hook denies `git commit` while a diary change git tracks is unstaged.
