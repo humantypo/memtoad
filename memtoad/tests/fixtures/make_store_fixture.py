@@ -59,7 +59,7 @@ def main():
             rows.append({"id": f"diary/{stem}#{slug}", "document": text, "metadata": meta})
             rows.append({"id": f"diary/{stem}#{slug}.0", "document": "[label]\n" + text,
                          "metadata": dict(meta, kind="diary-chunk", part=0)})
-    rows.append({"id": "sample_runs/run-1", "document": "a project-specific source", "metadata": {"kind": "run"}})
+    rows.append({"id": "project_rows/run-1", "document": "a project-specific source", "metadata": {"kind": "run"}})
     with open(os.path.join(HERE, "export.jsonl"), "w", encoding="utf-8", newline="\n") as fh:
         for row in sorted(rows, key=lambda r: r["id"]):
             fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")

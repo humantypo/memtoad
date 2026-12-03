@@ -148,7 +148,7 @@ class Store(MigrateCase):
     def test_migrates_from_the_export(self):
         result = self.run_ok(STORE, export_path=EXPORT)
         self.assertEqual(result.export_used, 3)
-        self.assertEqual(result.export_skipped, {"diary (diary-chunk)": 3, "sample_runs": 1})
+        self.assertEqual(result.export_skipped, {"diary (diary-chunk)": 3, "project_rows": 1})
         self.assertEqual(result.not_migrated, ["memstore/"])
         rec = self.records()["queue-is-tracked"]
         self.assertEqual(rec.meta["level"], "detail")

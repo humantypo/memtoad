@@ -412,7 +412,7 @@ class Store20(UpgradeCase):
     def test_rows_that_are_not_diary_entries_need_the_owners_word(self):
         plan = self.survey(export=EXPORT)
         self.assertEqual(plan.state, "blocked")
-        self.assertTrue(any("sample_runs" in b and "--drop-store" in b for b in plan.blockers), plan.blockers)
+        self.assertTrue(any("project_rows" in b and "--drop-store" in b for b in plan.blockers), plan.blockers)
         self.assertEqual(self.survey(export=EXPORT, drop_store=True).blockers, [])
 
     def test_a_store_changed_by_its_export_does_not_stop_it(self):
