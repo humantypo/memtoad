@@ -1,5 +1,7 @@
 # Memtoad 3.0 — design history and lessons
 
+Status: **all 13 build steps are done** (§5), and 3.0.0 was released on 2026-12-02 (design §5.1).
+
 Companion to [memtoad-3.0-design.md](memtoad-3.0-design.md). The design says **what** 3.0 is. This file says **how it
 got there**, which alternatives were dropped and why, and what the process taught. Read it before reopening any
 settled choice. Most of the simpler-looking alternatives were already tried on paper and rejected for a stated reason.
@@ -254,4 +256,7 @@ earlier versions' files deleted, rather than a cut-over that keeps the originals
     description; memstore 0.3.2, whose `index` no longer suggests `/tidy`. Merging to `main` and tagging are the owner's
     call, after the pilot cut-over. This repo's own diary was upgraded first, as the first real run of `/upgrade`.
 
-Tests come with each step. The pilot begins after the cut-over on Install B.
+Tests come with each step. The cut-over on Install B was done on 2026-12-02: `/upgrade` with the owner's four seeds as open
+rows, its store dropped on the owner's word, its 68 undated lessons dated from Install A, and a level sitting that made
+23 records principles. The owner counted that as the pilot and released 3.0.0 the same day, before the exit criteria
+that need weeks of use and a pack review (design §5.1).

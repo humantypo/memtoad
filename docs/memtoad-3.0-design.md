@@ -1,6 +1,7 @@
 # Memtoad 3.0 — design
 
-Status: **design, revision 6, agreed for building stage 3.0a.**
+Status: **revision 6, built and released as 3.0.0 on 2026-12-02.** The owner counted the cut-over on Install B as the
+pilot (§5.1).
 
 This design came out of real use of memtoad 2.0.1 in two long-running projects, written about here only as installs.
 **Install A** is the first and largest. **Install B** was forked from it, with enhanced memory turned on. It was
@@ -595,9 +596,12 @@ built to the requirements §5.2 records for local scope.
 6. **The pack is complete enough for review.** That same review reports no finding that the pack hid a known override
    or the queue.
 
-3.0a lives on `release/3.0` and is installed only on the pilot until all six hold. Nothing merges to `main` or
-reaches the marketplace before then. This repo's own diary stays on 2.0.1 until 3.0 exits; a copy of it is a test
-fixture.
+**Released before these held.** On 2026-12-02 the owner released 3.0.0, counting the cut-over on Install B as the pilot.
+Criteria 1 and 2 hold: the migration and the comparison passed on both installs, this repo and the fixtures. Criterion 3
+is open: the four seeded rows are open on Install B. Criteria 4 to 6 (four weeks of use with the miss log, the spot check,
+and a cross-model review of a pack) were not run before the release. They stay the check on 3.0 in real use, and their
+findings are what 3.0b's triggers (§5.2) count. This repo's own diary was upgraded to 3.0 records the same day, as the
+first real run of `/upgrade`.
 
 ### 5.2 Stage 2 (3.0b): each feature has its own trigger
 A feature is built only when its **trigger** is met, usually **2 or more pilot misses from its source**, or an explicit
@@ -623,5 +627,5 @@ A source with **no misses during the pilot** means that feature isn't built. Tha
   - extra store steps in session-historian, which become record writing;
   - name-only skill wrappers, a naming problem in the plugin's skills;
   - a project-specific store source, which stays a project-registered index source.
-- **Upgrade path for 1.x and 2.0 installs:** `/upgrade` (§4.8), proven on the fixtures; the pilot install is its first
-  real run. The README's upgrade section also has to cover `/tidy`'s retirement and the new commit hook rule.
+- **Upgrade path for 1.x and 2.0 installs:** `/upgrade` (§4.8). It has run on the fixtures, on copies of both installs,
+  on this repo, and on the pilot install. The README's upgrade section covers `/tidy`'s retirement and the hook's rule.

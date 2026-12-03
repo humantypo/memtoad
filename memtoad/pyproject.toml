@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "memtoad"
 version = "3.0.0"
-description = "Memtoad 3.0 records tool: checks, renders, packs and migrates a diary of Markdown records. Standard library only."
+description = "Memtoad 3.0 records tool: checks, renders, queues, packs, migrates and upgrades a diary of Markdown records. Standard library only."
 requires-python = ">=3.9"
 dependencies = []
 

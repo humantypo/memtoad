@@ -1,5 +1,8 @@
 # Verified facts about the current repo (memtoad 2.0.1)
 
+**Status: historical.** A snapshot of 2.0.1, taken on 2026-11-28 as input to the leanings review. 3.0 has since replaced
+most of what it describes; see the [README](../README.md) and [the design](memtoad-3.0-design.md).
+
 - Memtoad is a Claude Code plugin: skills in `skills/*/SKILL.md` (prompts Claude executes), slash-command wrappers in
   `commands/`, one plugin hook `hooks/check-diary-staged.sh` (PreToolUse on Bash: denies `git commit` unless something
   under `diary/` is staged, exempting doc-only commits and projects with no `diary/`).

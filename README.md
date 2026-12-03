@@ -48,7 +48,7 @@ Memtoad is a Claude Code plugin, distributed via its own marketplace manifest (`
 
 The skills run the `memtoad` tool straight from the plugin (`python3 -I <plugin>/memtoad/run.py`), so nothing is installed per project. They need `python3` 3.9 or later, and git.
 
-To update an installed plugin: `claude plugin marketplace update`, then `claude plugin update`, then restart Claude Code. Installed plugins are pinned copies, so a new version doesn't reach them on its own.
+To update an installed plugin: `claude plugin marketplace update memtoad`, then `claude plugin update memtoad@memtoad`, then restart Claude Code. Installed plugins are pinned copies, so a new version doesn't reach them on its own. The plugin applies to every project on the machine: after updating to 3.0, the skills stop in any project that still has a 1.x or 2.0 diary until you run `/upgrade` there.
 
 ### Set up a new project
 

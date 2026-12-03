@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "memstore"
 version = "0.3.2"
-description = "Optional chroma-backed archive for a Memtoad diary: Index and digests in the files, full entries one pointer away."
+description = "Memtoad 2.0's optional chroma-backed archive for a diary. Memtoad 3.0 uses it only to export a 2.0 store when upgrading."
 requires-python = ">=3.12"
 dependencies = ["chromadb>=1.5,<2"]
 

@@ -17,15 +17,15 @@ Project rules and status live in `diary/`; where other memory disagrees, the dia
   plugin.json                         — plugin manifest
 hooks/
   hooks.json                          — registers the hook below
-  check-diary-staged.sh               — PreToolUse: denies git commit until diary/ is staged
+  check-diary-staged.sh               — PreToolUse: denies git commit while a tracked diary change is unstaged
 skills/
-  bootstrap/SKILL.md                  — project setup + diary population
+  bootstrap/SKILL.md                  — sets up 3.0 records for a project
   upgrade/SKILL.md                    — moves a 1.x or 2.0 install to a clean 3.0 one
-  startup/SKILL.md                    — session context loader
-  session-historian/SKILL.md          — diary writer
+  startup/SKILL.md                    — the override queue first, then the views
+  session-historian/SKILL.md          — records, capture, queue rows, state
   grill-me/SKILL.md                   — plan interrogator
-  committer/SKILL.md                  — updates + stages diary before a commit
-  context-capture/SKILL.md            — WIP state snapshot
+  committer/SKILL.md                  — check, render and stage the diary before a commit
+  context-capture/SKILL.md            — work-in-progress update of state.md
   skill-inventory/SKILL.md            — skill/plugin audit
   list/SKILL.md                       — command listing
 commands/
@@ -34,7 +34,7 @@ memtoad/                              — the 3.0 records tool (stdlib only, Pyt
 memstore/                             — the 2.0 enhanced-memory package, kept for exporting a 2.0 store at upgrade
   src/memstore/                       — store (chroma, guards), diary adapter (ingest, compact, index), check-pointers, CLI
   tests/                              — python -m pytest memstore/tests (stub embedder, no model download)
-docs/                                 — 3.0 design, its history, the folded leanings, and cross-model review runs (mom/)
+docs/                                 — 3.0 design, its history, the historical leanings and complexity review, and cross-model review runs (mom/)
 diary/                                — this repo's own diary
 README.md                             — full documentation (the primary artifact)
 ```
