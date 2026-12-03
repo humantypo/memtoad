@@ -598,9 +598,9 @@ built to the requirements §5.2 records for local scope.
 
 **Released before these held.** On 2026-12-02 the owner released 3.0.0, counting the cut-over on Install B as the pilot.
 Criteria 1 and 2 hold: the migration and the comparison passed on both installs, this repo and the fixtures. Criterion 3
-is open: the four seeded rows are open on Install B. Criteria 4 to 6 (four weeks of use with the miss log, the spot check,
-and a cross-model review of a pack) were not run before the release. They stay the check on 3.0 in real use, and their
-findings are what 3.0b's triggers (§5.2) count. This repo's own diary was upgraded to 3.0 records the same day, as the
+holds: the owner settled Install B's four seeded rows on 2026-12-03 (three superseded, one retired). Criteria 4 to 6
+(four weeks of use with the miss log, the spot check, and a cross-model review of a pack) were not run before the
+release. They stay the check on 3.0 in real use, and their findings are what 3.0b's triggers (§5.2) count. This repo's own diary was upgraded to 3.0 records the same day, as the
 first real run of `/upgrade`.
 
 ### 5.2 Stage 2 (3.0b): each feature has its own trigger
