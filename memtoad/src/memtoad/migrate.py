@@ -32,6 +32,7 @@ REGION_HEADERS = ("**Index**", "**Digests**", "**No longer in force**")  # prefi
 EXACT_HEADERS = ("**Index** (newest first; the digests below follow the same order)", "**Digests**",
                  "**No longer in force** (superseded or retired; kept for their reasons and for what did not work)")
 LAST_UPDATED = re.compile(r"^\*Last updated: (.+)\*\s*$")
+AUTHOR_SLUG = re.compile(r"([A-Za-z0-9][A-Za-z0-9-]{7,}) \(([^()]*)\)")  # an entry's own kebab slug, then its date
 REPORT_JSON = "migration-report.json"
 REPORT_MD = "migration-report.md"
 
@@ -217,23 +218,30 @@ def _migrate_entries_file(result, source, kind, export, used, built):
 
     for entry in parsed.entries:
         where = f"{source.rel}:{entry.start + 1}"
-        if not entry.slug or not model.ID_RE.match(entry.slug):
-            result.error(f"{where}: the heading gives no usable 2.0 slug ({entry.slug!r}); give it a kebab-case "
+        rid, date = entry.slug, entry.date
+        if not export:
+            # Text after the date ("(July 2026) (→ ADR-0001)") makes 2.0's slug rule fold the date into the slug. With
+            # no store, nothing recorded that slug, and the author's cross-references use the leading one.
+            lead = AUTHOR_SLUG.match(entry.heading.replace("**", "").lstrip("#").strip())
+            if lead:
+                rid, date = lead.group(1).lower(), v2.month_day_year(lead.group(2)) or date
+        if not rid or not model.ID_RE.match(rid):
+            result.error(f"{where}: the heading gives no usable 2.0 slug ({rid!r}); give it a kebab-case "
                          "slug before migrating")
             continue
-        if not entry.date:
-            result.warning(f"{where}: {entry.slug}: undated in 2.0, so its date is null (never invented)")
+        if not date:
+            result.warning(f"{where}: {rid}: undated in 2.0, so its date is null (never invented)")
         try:
             label = v2.label_of(entry.heading)
         except v2.LabelError as exc:
             result.error(f"{where}: {exc}")
             continue
         if label:
-            built["labels"].append(LabelEvent(source, entry.start, entry.slug, label))
+            built["labels"].append(LabelEvent(source, entry.start, rid, label))
         n_text = len(entry.text.split("\n")) if entry.text else 0
         for k in range(n_text):
             if lines[entry.start + k].strip():
-                _claim(result, source, entry.start + k, "a", entry.slug, "body", k)
+                _claim(result, source, entry.start + k, "a", rid, "body", k)
         for i in range(entry.start + n_text, entry.end):
             if lines[i].strip() == "---":
                 _claim(result, source, i, "b", "structure", "separator")
@@ -241,9 +249,9 @@ def _migrate_entries_file(result, source, kind, export, used, built):
         if pointer in export:
             used.add(pointer)
             if export[pointer][0] != entry.text:
-                result.warning(f"{where}: {entry.slug}: the store's copy differs from the file; the file's text is used")
-        meta = {"id": entry.slug, "kind": kind, "date": entry.date or None, "level": "principle"}
-        built["records"].append(Built(entry.slug, meta, entry.text, source.scope, model_subdir(kind)))
+                result.warning(f"{where}: {rid}: the store's copy differs from the file; the file's text is used")
+        meta = {"id": rid, "kind": kind, "date": date or None, "level": "principle"}
+        built["records"].append(Built(rid, meta, entry.text, source.scope, model_subdir(kind)))
 
     if parsed.region:
         _migrate_region(result, source, kind, parsed.region, export, used, built)
@@ -492,9 +500,12 @@ def _run(diary, out, export_path, date, seeds_path) -> Result:
     for s in DECISION_FILES:
         if s not in stems:
             raise MigrateError(f"no {s}.md in {diary}: not a 2.0 diary")
-    scopes, toplevel = _scopes(diary, stems)
+    # The mode comes from git's answer for all three paths: a Hybrid diary may have no session file yet, and git
+    # answers for a path that doesn't exist.
+    every, toplevel = _scopes(diary, DECISION_FILES + (v2.SESSION_CONTEXT,))
+    scopes = {s: every[s] for s in stems}
     result.toplevel = toplevel
-    result.mode = _mode_of(scopes)
+    result.mode = _mode_of(every)
     if not result.mode:
         raise MigrateError("unsupported tracking: " + ", ".join(f"{s}.md {sc}" for s, sc in sorted(scopes.items()))
                            + ". 2.0's modes are all tracked (Shared), only session_context.md ignored (Hybrid), "
@@ -557,6 +568,8 @@ def _run(diary, out, export_path, date, seeds_path) -> Result:
 
 
 def _write(result, out):
+    if result.mode in ("hybrid", "private"):
+        os.makedirs(os.path.join(out, "local"), exist_ok=True)  # the mode reads from the roots, even an empty one
     for rec in result.records:
         root = os.path.join(out, "records" if rec.scope == "tracked" else "local")
         directory = os.path.join(root, rec.subdir) if rec.subdir else root

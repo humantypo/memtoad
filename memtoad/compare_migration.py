@@ -70,7 +70,8 @@ def old_entries(diary, export):
         for block in blocks:
             text = re.sub(r"\n\s*---\s*$", "", "\n".join(block).rstrip()).rstrip()
             head = block[0][3:].strip()
-            slug = re.sub(r"\s*\([^()]*\d{4}[^()]*\)$", "", head)
+            own = re.match(r"([A-Za-z0-9][A-Za-z0-9-]{7,}) \(", head)  # without a store, the author's leading slug is the id
+            slug = own.group(1).lower() if own and not export else re.sub(r"\s*\([^()]*\d{4}[^()]*\)$", "", head)
             docs.pop("diary/%s#%s" % (stem, slug), None)
             found[stem, slug] = {"text": text, "digest": None, "date": date_of(head), "index": None, "dead": out_of_force(head)}
     return found, docs
@@ -108,7 +109,8 @@ def compare(diary, tree, export=None):
     bad["record with no 2.0 entry"] = [i for (d, i) in records if d in KINDS.values() and (
         [s for s, k in KINDS.items() if k == d][0], i) not in old]
     bad["archived text nothing points to"] = list(unclaimed)
-    lines = [l for l in read(os.path.join(diary, "session_context.md")).split("\n") if l.strip()]
+    session = os.path.join(diary, "session_context.md")
+    lines = [l for l in read(session).split("\n") if l.strip()] if os.path.isfile(session) else []
     kept = collections.Counter(l for (d, i), (_m, b) in records.items() if i in ("state", "session_context") for l in b.split("\n"))
     bad["session line not kept"] = [l for l, n in collections.Counter(lines).items()
                                     if kept[l] < n and not l.startswith("*Last updated:")]

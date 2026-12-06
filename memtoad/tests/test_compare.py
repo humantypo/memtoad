@@ -68,6 +68,12 @@ class Compare(MigrateCase):
                 damage()
                 self.assertIn(what, self.found(STORE, EXPORT))
 
+    def test_a_diary_with_no_session_file(self):
+        diary = self.copy(NOSTORE)
+        os.remove(os.path.join(diary, "session_context.md"))
+        self.fresh(diary)
+        self.assertEqual(self.found(diary), set())
+
     def test_archived_text_nothing_points_to(self):
         self.fresh(STORE, EXPORT)
         export = os.path.join(self.tmp, "more.jsonl")

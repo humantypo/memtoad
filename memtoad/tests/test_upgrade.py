@@ -367,6 +367,13 @@ class Hybrid1x(UpgradeCase):
         self.assertTrue(self.exists(".claude/skills/my-startup/SKILL.md"))
         self.assertTrue(any("my-startup" in item for item in self.survey().left))
 
+    def test_a_hybrid_diary_with_no_session_file(self):
+        os.remove(os.path.join(self.diary, "session_context.md"))
+        self.commit()
+        self.upgrade()
+        self.assert_clean_3("hybrid")
+        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/local/\n")
+
     def test_an_edited_skill_copy_is_left(self):
         self.write(".claude/skills/startup/SKILL.md", self.read(".claude/skills/startup/SKILL.md") + "mine\n")
         self.commit()

@@ -126,6 +126,7 @@ The diary is permanently three files. Files grow without bound; old content is n
 
 # Index of the other entries in force
 
+- [Without a store, a migrated entry's id is its heading's leading slug, even when text follows the date](records/decisions/migrate-ids-from-the-leading-slug.md)
 - [3.0.0 was released after the first real cut-over, before weeks of pilot use](records/decisions/release-3-0-after-the-first-cut-over.md)
 
 # No longer in force

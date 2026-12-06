@@ -80,7 +80,7 @@ What changes in how you work:
 - **`/tidy` is gone.** Its job is now capture at session end plus the override queue at startup.
 - **Enhanced memory is gone.** Records replace the Index-plus-digests files: a principle shows in full at every start, and any other entry is one Index line, one file away. The memstore package and chromadb can be removed from the project's environment once nothing else uses them.
 - **The commit hook** no longer needs a diary change in every code commit. It denies a commit only while a diary change git tracks is left unstaged.
-- Entries 2.0 read in full at startup become `principle`; compacted ones become `detail`. Undated 2.0 entries stay undated: dates are never invented. Text that sat outside any entry is kept word for word in a `carried` record until you sort it.
+- Entries 2.0 read in full at startup become `principle`; compacted ones become `detail`. Undated 2.0 entries stay undated: dates are never invented. Without a store, an entry's id is its heading's leading slug even when text follows the date (`## some-rule (July 2026) (→ ADR-0001)` becomes `some-rule`), since that is the slug cross-references use. Text that sat outside any entry is kept word for word in a `carried` record until you sort it.
 
 **If you have a list of overrides** found by reading the diary (rules a later entry changed without saying so, or 2.0's "Possible supersession, not applied" lines), pass it as `--seeds <file>`: a JSON list of `{file, quote, found_by, subject, by}`. Each becomes an open row. Without it, no rows are opened.
 

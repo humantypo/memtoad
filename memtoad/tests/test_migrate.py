@@ -144,6 +144,38 @@ class NoStore(MigrateCase):
         self.assertEqual(self.snapshot(diary), before)
 
 
+class AuthorSlugs(MigrateCase):
+    """Text after a heading's date makes 2.0's slug rule fold the date into the id. Without a store nothing recorded
+    that id, and the author's cross-references use the leading slug, so that is the id."""
+
+    HEADINGS = ("## queue-before-cache (July 2026) (→ ADR-0001)\n\nThe queue rule.\n\n---\n\n"
+                "## inline-config-only (June 2026) — SUPERSEDED July 2026\n\nOld rule. (→ queue-before-cache)\n\n---\n\n"
+                "## a-long-author-slug-that-runs-past-the-sixty-character-cut (July 2026) (→ ADR-0007)\n\nLong.\n\n---\n\n"
+                "## parse-MixedCase-names (June 2026)\n\nMixed case.\n\n---\n\n")
+
+    def diary_with_odd_headings(self):
+        diary = self.copy(NOSTORE)
+        path = os.path.join(diary, "architectural_decisions.md")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        at = text.index("\n## ") + 1
+        fmt.write_text(path, text[:at] + self.HEADINGS + text[at:])
+        return diary
+
+    def test_the_leading_slug_is_the_id(self):
+        diary = self.diary_with_odd_headings()
+        self.run_ok(diary)
+        recs = self.records()
+        self.assertIn("queue-before-cache", recs)
+        self.assertIn("inline-config-only", recs)
+        self.assertNotIn("queue-before-cache-july-2026", recs)
+        self.assertEqual(recs["queue-before-cache"].meta["date"], "2026-07")
+        self.assertEqual(recs["a-long-author-slug-that-runs-past-the-sixty-character-cut"].meta["date"], "2026-07")
+        self.assertEqual(recs["parse-mixedcase-names"].meta["date"], "2026-06")  # ids are lowercase
+        from memtoad_testkit import compare_migration
+        self.assertEqual(compare_migration.compare(diary, self.out)[1], {})
+
+
 class Store(MigrateCase):
     def test_migrates_from_the_export(self):
         result = self.run_ok(STORE, export_path=EXPORT)
@@ -435,6 +467,14 @@ class TrackingFromGit(MigrateCase):
         self.assertEqual(recs["architectural_decisions"].root.scope, "tracked")
         self.assertEqual(recs["retries-use-backoff"].root.scope, "tracked")
         self.assertEqual(layout.load(self.out).mode, "hybrid")
+
+    def test_hybrid_with_no_session_file_is_still_hybrid(self):
+        diary = self.repo("diary/session_context.md\n")
+        os.remove(os.path.join(diary, "session_context.md"))
+        result = self.run_ok(diary)
+        self.assertEqual(result.mode, "hybrid")  # git says so, though the ignored file is absent
+        self.assertEqual(layout.load(self.out).mode, "hybrid")
+        self.assertTrue(os.path.isdir(os.path.join(self.out, "local")))
 
     def test_private(self):
         result = self.run_ok(self.repo("diary/\nCLAUDE.md\n"))
