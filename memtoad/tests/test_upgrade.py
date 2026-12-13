@@ -141,6 +141,21 @@ class UpgradeCase(unittest.TestCase):
             self.assertIn("Generated from", self.read(f"diary/{stem}.md"))
         self.assertFalse(self.exists("diary/memstore"))
 
+    def assert_3_0_section_is_replaced(self, mode):
+        """A 3.0 install's section (version 4) becomes the current one when upgrade runs again."""
+        current = upgrade.claude_block(mode).rstrip("\n")  # the file may end with it
+        self.assertIn(current, self.read("CLAUDE.md"))
+        v4 = current.replace("<!-- memtoad:version:5 -->", "<!-- memtoad:version:4 -->").replace(
+            "`/committer` to commit.", "`/committer` before a commit.")
+        self.write("CLAUDE.md", self.read("CLAUDE.md").replace(current, v4))
+        self.commit()
+        self.assertEqual(upgrade.inventory(self.diary), ["CLAUDE.md"])
+        self.assertEqual(self.survey().state, "ready")
+        shutil.rmtree(self.backup)
+        self.upgrade()
+        self.assertIn(current, self.read("CLAUDE.md"))
+        self.assert_clean_3(mode)
+
     def cli(self, *args):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -165,9 +180,10 @@ class Shared20(UpgradeCase):
         self.upgrade()
         self.assert_clean_3("shared")
         claude = self.read("CLAUDE.md")
-        self.assertTrue(claude.startswith("## Project Memory\n<!-- memtoad:version:4 -->\n"), claude)
+        self.assertTrue(claude.startswith("## Project Memory\n<!-- memtoad:version:5 -->\n"), claude)
         self.assertTrue(claude.endswith(HAND))
         self.assertNotIn("version:3", claude)
+        self.assert_3_0_section_is_replaced("shared")
         self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\n# diary/ is fully tracked\n")
         # In Shared the session view sits where the 2.0 file was, and is generated now.
         self.assertIn("Generated from", self.read("diary/session_context.md"))
@@ -266,7 +282,7 @@ class Shared20(UpgradeCase):
         self.upgrade()
         claude = self.read("CLAUDE.md")
         self.assertIn("Always run `/committer`", claude)
-        self.assertNotIn("version:4", claude)
+        self.assertNotIn("version:5", claude)
         left = self.survey()
         self.assertEqual(left.state, "nothing")
         self.assertTrue(any("CLAUDE.md" in item for item in left.left), left.left)
@@ -308,6 +324,7 @@ class Hybrid1x(UpgradeCase):
         self.assertFalse(os.path.exists(self.state))
         self.assertTrue(self.read("CLAUDE.md").startswith(HAND))
         self.assertIn("(diary/local/session_context.md)", self.read("CLAUDE.md"))
+        self.assert_3_0_section_is_replaced("hybrid")
         self.assertIn("historian_state.json", upgrade.describe(plan))
 
     def test_the_plan_says_what_only_the_backup_keeps_and_what_to_stage(self):
@@ -399,6 +416,7 @@ class Private20(UpgradeCase):
         self.assertFalse(self.exists("diary/records"))
         self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/\nCLAUDE.md\n")
         self.assertTrue(self.read("CLAUDE.md").startswith(upgrade.claude_block("private")))
+        self.assert_3_0_section_is_replaced("private")
 
 
 class Store20(UpgradeCase):

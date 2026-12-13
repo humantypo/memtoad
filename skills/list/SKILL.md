@@ -11,7 +11,7 @@ Available Memtoad commands
   /bootstrap          Set up 3.0 records for this project and write the first ones
   /upgrade            Move a 1.x or 2.0 install to a clean 3.0 one
   /startup            Load project context, the override queue first
-  /committer          Check, render and stage the diary before a commit
+  /committer          Capture if needed, then check, render, stage and commit
   /session-historian  Record the session's decisions, lessons, rows and state
   /grill-me           Stress-test a plan with diary-informed questions
   /context-capture    Checkpoint work in progress to state.md

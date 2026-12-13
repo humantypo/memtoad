@@ -3,12 +3,12 @@
 This repo is the reference implementation for the Memtoad project memory plugin. It is a Claude Code plugin: skills and commands live in `skills/` and `commands/` at the repo root, and the plugin manifest is at `.claude-plugin/plugin.json`.
 
 ## Project Memory
-<!-- memtoad:version:4 -->
+<!-- memtoad:version:5 -->
 - [diary/local/session_context.md](diary/local/session_context.md) — goals and current state (on this machine; after cloning, run `/bootstrap`)
 - [diary/architectural_decisions.md](diary/architectural_decisions.md) — decisions in force
 - [diary/lessons_learned.md](diary/lessons_learned.md) — lessons in force
 
-Project rules and status live in `diary/`; where other memory disagrees, the diary wins. These files are generated from records: never edit them. Run `/startup` at the start of a session and `/committer` before a commit. A plugin hook denies `git commit` while a diary change git tracks is unstaged.
+Project rules and status live in `diary/`; where other memory disagrees, the diary wins. These files are generated from records: never edit them. Run `/startup` at the start of a session and `/committer` to commit. A plugin hook denies `git commit` while a diary change git tracks is unstaged.
 
 ## Repo structure
 
@@ -24,7 +24,7 @@ skills/
   startup/SKILL.md                    — the override queue first, then the views
   session-historian/SKILL.md          — records, capture, queue rows, state
   grill-me/SKILL.md                   — plan interrogator
-  committer/SKILL.md                  — check, render and stage the diary before a commit
+  committer/SKILL.md                  — capture if needed, check, render, stage and commit
   context-capture/SKILL.md            — work-in-progress update of state.md
   skill-inventory/SKILL.md            — skill/plugin audit
   list/SKILL.md                       — command listing

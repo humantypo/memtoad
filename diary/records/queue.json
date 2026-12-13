@@ -1,0 +1,15 @@
+[
+  {
+    "by": "committer-makes-the-commit",
+    "evidence": "`/committer` counts commits since the last commit that changed that line (`git log -1 -G'^Last full review:' -- diary/architectural_decisions.md`, then `git rev-list --count`).",
+    "found_by": "capture",
+    "id": "q-0001",
+    "opened_at": "ac9c0b144cf1fc2736663e6951bf7cef91d8d5e4",
+    "outcome": null,
+    "reason": null,
+    "source": null,
+    "state": "open",
+    "subject": "review-cadence-from-git-marker",
+    "suspects": []
+  }
+]

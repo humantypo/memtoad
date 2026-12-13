@@ -4,6 +4,12 @@ Generated from `diary/records/`; edit the records.
 
 # Principles in force
 
+## committer-makes-the-commit (December 13, 2026)
+
+`/committer` is the diary capture followed by the commit. It runs `session-historian` inline when this session's work hasn't been captured (running `/committer` is the request for it), then `memtoad check` and `memtoad render`, stages `diary/`, stages the work (what is already staged, or the files the user names when asked; never `git add -A`), writes the message and runs `git commit`. It doesn't push. The plugin-shipped hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) stays as it is: it denies any `git commit` made while a diary change git tracks is unstaged, so a commit made outside `/committer` can't leave the diary behind. The Project Memory section bootstrap and upgrade write into `CLAUDE.md` says to run `/committer` to commit (`memtoad:version:5`, from 3.1.0); `/upgrade` in a 3.0 project replaces 3.0's version 4, which said "before a commit".
+
+**Why**: from 1.2.0 through 3.0.0 the skill said "Does not create the commit" and its command said "Do not commit", so `/committer` never made a commit, though the owner meant it to. The hook's rule, don't commit while diary changes are unstaged, was read as don't commit.
+
 ## upgrade-leaves-a-clean-install (December 2, 2026)
 
 Moving to 3.0 is one command, `memtoad upgrade` (the `/upgrade` skill), and when it finishes nothing from 1.x or 2.0 is left in the project: no originals beside the records, no store, no old skill copies or setup notes. The 3.0 skills read records only.
@@ -75,12 +81,6 @@ Memtoad ships an optional Python package, `memstore/`, ported from the project i
 
 **Why**: in the originating project the two big files reached 560 KB and could no longer be read each session, which broke the premise of (→ three-files-no-archiving) without any rule being violated. The store keeps that decision's intent, nothing read-dead, because each entry's digest stays in the file every session reads and points at the exact text (→ archive-files-are-never-read is about files nobody opens; a digest is opened every time). An explicit sentinel, not the digest-region marker, decides "on": a freshly bootstrapped project has no digests yet but must already follow the store flow. The package cannot be installed from the plugin cache, because that path changes with every plugin version. Naming the command in `CLAUDE.md` means no skill assumes a Python environment.
 
-## committer-diary-prep-only (August 2026, supersedes committer-owns-commit-discipline)
-
-`committer` no longer drafts commit messages or runs `git commit`. It does Steps 1–3 only — assess FULL/LIGHTWEIGHT mode, update the diary, stage `diary/` — then stops. Enforcement that the diary gets staged before a commit moves to a plugin-shipped hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) that denies `git commit` until `diary/` has staged changes (or the commit is documentation-only). The FULL/LIGHTWEIGHT cadence that `committer`'s removed commit step used to record went first to a companion `PostToolUse` hook writing a per-machine `historian_state.json`. Since 2.0 it is a `Last full review:` line in this file, counted with git (→ review-cadence-from-git-marker).
-
-**Why**: drafting and executing `git commit` was scope creep — every agent harness already knows how to commit unprompted, so that half of `committer` was redundant, dead weight relative to Memtoad's stated mission of capturing project *why*, not orchestrating git. Worse, the only thing that had been guaranteeing the diary got updated before a commit was an advisory line in each project's `CLAUDE.md` ("run `/committer` before committing") — easy to silently skip precisely because committing is a default behavior models reach for without being told. A plugin hook enforces the same guarantee at the harness level instead of at the model-compliance level, and (unlike CLAUDE.md instructions) it ships and updates with the plugin itself via `claude plugin update` — no per-project injection required. Originally (June 2026) `committer` owned the full session-historian-then-commit workflow as a single atomic operation, because a two-command manual order (`/session-historian` then `git commit`) was easy for users to get wrong — but that problem turned out to be better solved by the hook than by folding commit execution into the skill.
-
 ## skill-inventory-spawns-like-startup (August 2026)
 
 `skill-inventory` spawns a subagent rather than running inline, joining `startup` and `context-capture` as exceptions to the "inline, not spawned" default.
@@ -133,6 +133,7 @@ The diary is permanently three files. Files grow without bound; old content is n
 
 Superseded or retired: history and what did not work, never current rules.
 
+- committer-diary-prep-only — superseded by [committer-makes-the-commit](records/decisions/committer-makes-the-commit.md)
 - tidy-consolidates-not-archives — superseded by [tidy-curates-with-evidence](records/decisions/tidy-curates-with-evidence.md)
 - pre-commit-workflow-in-claude-md — superseded by [committer-diary-prep-only](records/decisions/committer-diary-prep-only.md)
 

@@ -1,7 +1,7 @@
 {
   "name": "memtoad",
-  "version": "3.0.0",
-  "description": "Persistent project memory for Claude Code. Decisions, lessons, goals and current state are small Markdown records in the repo, and three generated views load at every session start. An override queue makes sure a rule that may no longer hold is settled or shown first at every startup, never lost. Hybrid and Private modes keep local state out of git. Standard library only (Python 3.9+). Run /bootstrap to set up a project, /upgrade to move a 1.x or 2.0 install, /startup to load context, /committer before committing.",
+  "version": "3.1.0",
+  "description": "Persistent project memory for Claude Code. Decisions, lessons, goals and current state are small Markdown records in the repo, and three generated views load at every session start. An override queue makes sure a rule that may no longer hold is settled or shown first at every startup, never lost. Hybrid and Private modes keep local state out of git. Standard library only (Python 3.9+). Run /bootstrap to set up a project, /upgrade to move a 1.x or 2.0 install, /startup to load context, /committer to commit.",
   "author": {
     "name": "humantypo",
     "email": "bill@parducci.net"

@@ -1,5 +1,5 @@
 ---
-description: Get the diary ready for a commit — check, render and stage diary/. Does not commit. Run after tests pass.
+description: Commit the work with its diary — capture if needed, check, render, stage and commit. Run after tests pass.
 ---
 
-Invoke the committer skill, inline. Do not commit; a plugin hook denies `git commit` while a diary change git tracks is unstaged.
+Invoke the committer skill, inline, and follow it through to the commit.

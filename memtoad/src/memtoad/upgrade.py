@@ -52,7 +52,11 @@ _LINKS_1 = """Cross-project decisions, lessons, and current work live in [`diary
 - [`diary/architectural_decisions.md`](diary/architectural_decisions.md) — design principles and non-negotiable patterns
 - [`diary/lessons_learned.md`](diary/lessons_learned.md) — anti-patterns and hard-won insights"""
 
+# The Project Memory section's version marker; bump it when the section's text changes.
+CLAUDE_VERSION = 5
+
 # Every Project Memory section an earlier version wrote into CLAUDE.md, longest first, without trailing blank lines.
+# Version 4 is added below claude_block.
 OLD_SECTIONS = (
     "## Project Memory\n\n" + _LINKS_1 + """
 
@@ -84,8 +88,8 @@ GITIGNORE_MAP = {
 }
 
 
-def claude_block(mode: str) -> str:
-    """The Project Memory section bootstrap writes (skills/bootstrap/SKILL.md, step 6), with its trailing blank line."""
+def _memory_section(mode: str, version: int, rule: str) -> str:
+    """A Project Memory section as bootstrap writes it for `mode`, with its trailing blank line."""
     session = "- [diary/session_context.md](diary/session_context.md) — goals and current state"
     if mode == "hybrid":
         session = ("- [diary/local/session_context.md](diary/local/session_context.md) — goals and current state "
@@ -93,14 +97,25 @@ def claude_block(mode: str) -> str:
     elif mode == "private":
         session = "- [diary/local/session_context.md](diary/local/session_context.md) — goals and current state"
     return f"""## Project Memory
-<!-- memtoad:version:4 -->
+<!-- memtoad:version:{version} -->
 {session}
 - [diary/architectural_decisions.md](diary/architectural_decisions.md) — decisions in force
 - [diary/lessons_learned.md](diary/lessons_learned.md) — lessons in force
 
-Project rules and status live in `diary/`; where other memory disagrees, the diary wins. These files are generated from records: never edit them. Run `/startup` at the start of a session and `/committer` before a commit. A plugin hook denies `git commit` while a diary change git tracks is unstaged.
+Project rules and status live in `diary/`; where other memory disagrees, the diary wins. These files are generated from records: never edit them. {rule} A plugin hook denies `git commit` while a diary change git tracks is unstaged.
 
 """
+
+
+def claude_block(mode: str) -> str:
+    """The Project Memory section bootstrap writes (skills/bootstrap/SKILL.md, step 6), with its trailing blank line."""
+    return _memory_section(mode, CLAUDE_VERSION, "Run `/startup` at the start of a session and `/committer` to commit.")
+
+
+# 3.0 wrote version 4, where /committer ran "before a commit" and didn't make it.
+OLD_SECTIONS = tuple(
+    _memory_section(mode, 4, "Run `/startup` at the start of a session and `/committer` before a commit.").rstrip("\n")
+    for mode in ("hybrid", "private", "shared")) + OLD_SECTIONS
 
 
 class UpgradeError(Exception):
@@ -223,7 +238,7 @@ def new_gitignore(text: str, mode: str) -> str:
 
 
 def new_claude_md(text: str, mode: str):
-    """(new text, problems). The store paragraph goes, and an earlier section becomes version 4, where each is known."""
+    """(new text, problems). The store paragraph goes, and an earlier section becomes the current one, where each is known."""
     problems = []
     lines = text.split("\n")
     if STORE_MARK in (l.strip() for l in lines):
@@ -235,7 +250,7 @@ def new_claude_md(text: str, mode: str):
         else:
             problems.append(f"the enhanced-memory paragraph after {STORE_MARK} was edited; delete it by hand")
     text = "\n".join(lines)
-    if "<!-- memtoad:version:4 -->" in text:
+    if f"<!-- memtoad:version:{CLAUDE_VERSION} -->" in text:
         return text, problems
     new = claude_block(mode)
     for old in OLD_SECTIONS:
@@ -446,7 +461,7 @@ def _plan_files(plan, mode, top):
     new, problems = new_claude_md(text, mode)
     plan.left += [f"CLAUDE.md: {p}" for p in problems]
     if new != text:
-        plan.edits.append((claude, "the Project Memory section, version 4" if text else "created, with the Project "
+        plan.edits.append((claude, f"the Project Memory section, version {CLAUDE_VERSION}" if text else "created, with the Project "
                            "Memory section", new))
 
 

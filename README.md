@@ -8,6 +8,8 @@ Persistent, readable project memory for Claude Code. Decisions, lessons, goals a
 > - **Local scope.** In Hybrid and Private modes, what stays on this machine is decided by git's ignore rules, and a check makes sure nothing local reaches a tracked file.
 > - **One small tool, standard library only.** `memtoad` checks, renders, packs and upgrades. It needs Python 3.9 or later; macOS's own `python3` is enough.
 > - **Upgrading from 1.x or 2.0?** Run [`/upgrade`](#upgrading-from-1x-or-20). It says what it will do, then leaves a clean 3.0 install.
+>
+> **3.1:** `/committer` now makes the commit: capture if needed, then check, render, stage and commit. In a project set up with 3.0, run `/upgrade` once to bring the Project Memory section of `CLAUDE.md` up to date.
 
 ---
 
@@ -74,7 +76,7 @@ The 3.0 skills read records only. In a project with a 1.x or 2.0 diary they say 
 4. Agree, and it does it. Every file it changes or deletes is first copied to a backup outside the project (`~/.memtoad/backups/<project>-<time>/`, with the migration report). It writes the records, checks them again in place, deletes the 2.0 diary files and store and what 1.x left behind (the installer's skill copies, `MEMTOAD_INIT.md`, the old hook's `historian_state.json`), updates `.gitignore`, the Project Memory section of `CLAUDE.md` and `.gitattributes`, renders the views and runs `memtoad check`. If anything fails, every byte goes back.
 5. Commit everything it changed in **one commit**; it prints the `git add` line. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
 
-Run `/upgrade` again any time: it says there is nothing to do, or what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
+Run `/upgrade` again any time. In a 3.0 project it brings the Project Memory section of `CLAUDE.md` up to date when a later version changed it. Otherwise it says there is nothing to do, or what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
 
 What changes in how you work:
 - **`/tidy` is gone.** Its job is now capture at session end plus the override queue at startup.
@@ -218,15 +220,15 @@ It never writes per-file change lists, "Status: COMPLETE" announcements, verific
 
 **File**: `skills/session-historian/SKILL.md`. **When**: at the end of any significant session.
 
-### `committer` — gets the diary ready for a commit
+### `committer` — commits the work with its diary
 
-Runs inline. If session-historian hasn't run since the work being committed, it says so and asks; it never runs capture unasked. Then `memtoad check` and `memtoad render`, and `git add diary/`. It warns when the `.gitignore` rule isn't staged. It doesn't commit.
+Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check` and `memtoad render`, and `git add diary/`; an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push.
 
-**File**: `skills/committer/SKILL.md`. **When**: before committing, after tests pass.
+**File**: `skills/committer/SKILL.md`. **When**: to commit, after tests pass.
 
 ### The commit hook
 
-A `CLAUDE.md` instruction to run `/committer` is easy to skip, so the plugin ships a hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) that registers for every project with the plugin installed. On `git commit` it passes when the project has no `diary/`, when only documentation is staged, or when git ignores the whole diary (Private). With 3.0 records it denies a commit only while a diary change git tracks is left unstaged, pointing to `/committer`. In a 1.x or 2.0 diary it points to `/upgrade` instead; staging `diary/` by hand still lets that commit through.
+A `CLAUDE.md` instruction to run `/committer` is easy to skip, and a commit made some other way skips the diary, so the plugin ships a hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) that registers for every project with the plugin installed. On `git commit` it passes when the project has no `diary/`, when only documentation is staged, or when git ignores the whole diary (Private). With 3.0 records it denies a commit only while a diary change git tracks is left unstaged, pointing to `/committer`. In a 1.x or 2.0 diary it points to `/upgrade` instead; staging `diary/` by hand still lets that commit through.
 
 ### `grill-me` — interrogates a plan using project context
 
@@ -262,7 +264,7 @@ Each skill has a thin wrapper in `commands/` that exposes it as a slash command.
 | `/upgrade` | Move a 1.x or 2.0 install to a clean 3.0 one; says what it will do first |
 | `/startup` | Load project context, the override queue first |
 | `/session-historian` | Record the session's decisions, lessons, rows and state |
-| `/committer` | Check, render and stage the diary before a commit |
+| `/committer` | Capture if needed, then check, render, stage and commit |
 | `/grill-me` | Stress-test a plan with diary-informed questions |
 | `/context-capture` | Checkpoint work in progress to `state.md` |
 | `/skill-inventory` | Audit all visible skills — local, plugin, built-in |
@@ -276,12 +278,12 @@ Bootstrap and upgrade put this section at the top of the project's `CLAUDE.md`. 
 
 ```markdown
 ## Project Memory
-<!-- memtoad:version:4 -->
+<!-- memtoad:version:5 -->
 - [diary/session_context.md](diary/session_context.md) — goals and current state
 - [diary/architectural_decisions.md](diary/architectural_decisions.md) — decisions in force
 - [diary/lessons_learned.md](diary/lessons_learned.md) — lessons in force
 
-Project rules and status live in `diary/`; where other memory disagrees, the diary wins. These files are generated from records: never edit them. Run `/startup` at the start of a session and `/committer` before a commit. A plugin hook denies `git commit` while a diary change git tracks is unstaged.
+Project rules and status live in `diary/`; where other memory disagrees, the diary wins. These files are generated from records: never edit them. Run `/startup` at the start of a session and `/committer` to commit. A plugin hook denies `git commit` while a diary change git tracks is unstaged.
 ```
 
 The version marker lets a later version recognise and replace the section. A section you've edited is left alone and reported.
@@ -303,7 +305,7 @@ memtoad/                              (this repository)
 │   ├── upgrade/SKILL.md              # moves a 1.x or 2.0 install to a clean 3.0 one
 │   ├── startup/SKILL.md              # the override queue first, then the views and a briefing
 │   ├── session-historian/SKILL.md    # records, capture, rows, state
-│   ├── committer/SKILL.md            # check, render and stage before a commit
+│   ├── committer/SKILL.md            # capture, check, render, stage and commit
 │   ├── grill-me/SKILL.md             # plan interrogator
 │   ├── context-capture/SKILL.md      # work-in-progress checkpoint
 │   ├── skill-inventory/SKILL.md      # skill and plugin audit
@@ -370,7 +372,7 @@ These constrain how the system evolves. If you fork or extend it, respect them.
 
 **Inline, not spawned, except skill-inventory.** The skills that read or write the diary run in the main conversation, which has the context and can ask the owner. Skill-inventory spawns for a cold sweep unrelated to the conversation.
 
-**Commit with the code, not after.** `/committer` stages the diary with the work, and a hook enforces it at the harness level. Don't put the commit hash in the diary; git holds it.
+**Commit with the code, not after.** `/committer` commits the diary with the work, and a hook denies any other commit that leaves a diary change behind. Don't put the commit hash in the diary; git holds it.
 
 **Slugs, not numbers.** `(→ null-key-defers-failure)` tells you what it is; `(→ Lesson 228)` tells you nothing.
 

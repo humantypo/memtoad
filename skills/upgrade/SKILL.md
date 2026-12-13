@@ -1,6 +1,6 @@
 ---
 name: upgrade
-description: Upgrade a Memtoad 1.x or 2.0 install to a clean 3.0 one. Migrates the diary into records, verifies them twice, then deletes the earlier versions' files and fixes .gitignore and CLAUDE.md. Says exactly what it will create, delete and edit, and does nothing until the user agrees. Safe to re-run; once done it says there is nothing to do.
+description: Upgrade a Memtoad 1.x or 2.0 install to a clean 3.0 one, or bring a 3.0 install's CLAUDE.md section up to date. Migrates the diary into records, verifies them twice, then deletes the earlier versions' files and fixes .gitignore and CLAUDE.md. Says exactly what it will create, delete and edit, and does nothing until the user agrees. Safe to re-run; once done it says there is nothing to do.
 ---
 
 Upgrade this project to Memtoad 3.0. Run **inline in the main conversation** (do not spawn an agent), from the project root.
@@ -20,6 +20,7 @@ The backup goes to `~/.memtoad/backups/<project>-<time>/` unless you pass `--bac
 Run `memtoad upgrade`. It changes nothing: it migrates the diary into a scratch directory, checks the result twice (its own check, and an independent comparison), and prints the plan: what it will create, delete and edit, what it leaves for the user, and anything that stops it.
 
 - **"Nothing to do"**: say so, with anything it lists under "Left for you", and stop.
+- **A 3.0 diary whose only edit is `CLAUDE.md`'s Project Memory section:** a later version reworded it. Show the plan, ask "Update the Project Memory section now?", run `memtoad upgrade --yes`, and skip step 4's point 2: nothing else changed. It still goes in a commit.
 - **Stopped**: deal with each reason below, then run it again. Change nothing in the diary yourself.
 
 ## 2. What can stop it
