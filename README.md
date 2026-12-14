@@ -74,7 +74,7 @@ The 3.0 skills read records only. In a project with a 1.x or 2.0 diary they say 
    - **Store rows that aren't diary entries** (from a project's own memstore source): 3.0 doesn't migrate them. The store is deleted only if you say so (`--drop-store`); git history, the export and the backup still hold them.
    - **A migration error** (a duplicate slug, an entry without one, a malformed label): fix it in the 2.0 diary, with your approval line by line.
 4. Agree, and it does it. Every file it changes or deletes is first copied to a backup outside the project (`~/.memtoad/backups/<project>-<time>/`, with the migration report). It writes the records, checks them again in place, deletes the 2.0 diary files and store and what 1.x left behind (the installer's skill copies, `MEMTOAD_INIT.md`, the old hook's `historian_state.json`), updates `.gitignore`, the Project Memory section of `CLAUDE.md` and `.gitattributes`, renders the views and runs `memtoad check`. If anything fails, every byte goes back.
-5. Commit everything it changed in **one commit**; it prints the `git add` line. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
+5. Everything it changed goes in **one commit**: it offers to make it then, staging exactly what it changed and committing through `/committer`. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
 
 Run `/upgrade` again any time. In a 3.0 project it brings the Project Memory section of `CLAUDE.md` up to date when a later version changed it. Otherwise it says there is nothing to do, or what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
 
@@ -222,7 +222,7 @@ It never writes per-file change lists, "Status: COMPLETE" announcements, verific
 
 ### `committer` — commits the work with its diary
 
-Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check` and `memtoad render`, and `git add diary/`; an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push.
+Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check` and `memtoad render`, and `git add diary/`; an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push. A project with its own committer skill can still hand its diary step to this one: run that way, it stops after staging `diary/`, and the project's skill reviews and commits. An older `CLAUDE.md` line saying `/committer` doesn't commit gets pointed out, with one question.
 
 **File**: `skills/committer/SKILL.md`. **When**: to commit, after tests pass.
 

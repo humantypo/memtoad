@@ -516,7 +516,7 @@ def describe(plan) -> str:
                 shown = plan.uncommitted[:6]
                 more = len(plan.uncommitted) - len(shown)
                 out.append("Not committed yet: " + ", ".join(shown) + (f" and {more} more" if more else "")
-                           + ". Commit them in one commit.")
+                           + ". Commit them in one commit, with /memtoad:committer.")
         _section(out, "Left for you", plan.left)
         return "\n".join(out) + "\n"
     r = plan.migration

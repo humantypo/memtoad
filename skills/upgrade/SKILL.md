@@ -19,13 +19,13 @@ The backup goes to `~/.memtoad/backups/<project>-<time>/` unless you pass `--bac
 
 Run `memtoad upgrade`. It changes nothing: it migrates the diary into a scratch directory, checks the result twice (its own check, and an independent comparison), and prints the plan: what it will create, delete and edit, what it leaves for the user, and anything that stops it.
 
-- **"Nothing to do"**: say so, with anything it lists under "Left for you", and stop.
-- **A 3.0 diary whose only edit is `CLAUDE.md`'s Project Memory section:** a later version reworded it. Show the plan, ask "Update the Project Memory section now?", run `memtoad upgrade --yes`, and skip step 4's point 2: nothing else changed. It still goes in a commit.
+- **"Nothing to do"**: say so, with anything it lists under "Left for you". If it says "Not committed yet", an earlier run's changes still need their commit: go to step 4's point 3. Otherwise stop.
+- **A 3.0 diary whose only edit is `CLAUDE.md`'s Project Memory section:** a later version reworded it. Show the plan, ask "Update the Project Memory section now?", run `memtoad upgrade --yes`, and skip step 4's point 2: nothing else changed. Then commit it, as in step 4's point 3.
 - **Stopped**: deal with each reason below, then run it again. Change nothing in the diary yourself.
 
 ## 2. What can stop it
 
-- **Uncommitted changes:** the files it would replace must be committed, so git keeps the originals. Offer `/committer` and a commit; don't commit unasked.
+- **Uncommitted changes:** the files it would replace must be committed, so git keeps the originals. Offer to run the committer skill, which commits them.
 - **A 2.0 store** (`diary/memstore/`): the full text of compacted entries is in the store, and the tool can't read it. The memstore command is in `CLAUDE.md`, in the paragraph after `<!-- memtoad:store -->` ("Memstore command: `…`"). Ask before running it. Run `<memstore command> check-pointers`: it must report 0 errors; if not, show what it says and stop. Then `<memstore command> export --out <file>.jsonl`, with the file **outside the project**, and run `memtoad upgrade --export <file>` from here on.
 - **Store rows that aren't diary entries:** 3.0 doesn't migrate them. Show the counts it gives, and ask the user whether to delete the store anyway (`--drop-store`) or keep the 2.0 install for now. Git keeps the store's history, and the backup and the export keep a copy. Only the user decides this.
 - **Migration errors or differences** (a duplicate slug, an entry with no slug, a malformed label, the comparison disagreeing): show them. Fixing one is an edit to the 2.0 diary, which the user approves line by line. Don't work around the check.
@@ -54,7 +54,7 @@ Then:
 
 1. Run `memtoad check` and report its first and last lines.
 2. Say what changed for the user: decisions and lessons are records in `diary/records/` (and `diary/local/`, on this machine only); the three diary files are views generated from them, never edited by hand; `/startup`, `/session-historian` and `/committer` work as before. Entries the 2.0 startup read in full are `principle` and show in full at every start; compacted ones are `detail`. Offer to go through the levels with the user.
-3. **Don't commit.** Say it must all go in **one commit**, staged with the `git add -A -- …` line the tool printed. Until it is committed, running it again says so. In Hybrid and Private, a clone made before `.gitignore` is committed would track what this machine keeps local.
+3. **Commit it, in one commit, through the committer skill.** Ask "Commit the upgrade now?". On yes, stage it with the `git add -A -- …` line the tool printed (on a rerun, the paths under "Not committed yet"), then follow the committer skill inline from its step 3: what is staged is the commit, and the upgrade has nothing for session-historian to capture. On no, say it must all go in one commit, and that `/memtoad:committer` makes it; until then, running `/upgrade` again says so. In Hybrid and Private, a clone made before `.gitignore` is committed would track what this machine keeps local.
 4. Say where the backup is, and that it can be deleted once the user is happy.
 
 Running `/upgrade` again says there is nothing to do, or lists what is still left for the user.
