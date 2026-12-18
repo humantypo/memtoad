@@ -486,6 +486,64 @@ class Listing(QueueCase):
         self.assertNotIn("\x1b", queue.listing(self.diary))
 
 
+class Brief(QueueCase):
+    """`queue list --brief`, for the session-start hook: one line per open row, and nothing when none is open."""
+
+    def test_nothing_open_says_nothing(self):
+        self.assertEqual(queue.brief(self.diary), "")
+        self.write_queue([kit.row("q-0001", "other", "ttl-new", "x", state="applied", outcome="superseded")])
+        self.assertEqual(queue.brief(self.diary), "")
+
+    def test_one_line_per_open_row_grouped_by_subject(self):
+        self.write_queue([kit.row("q-0001", "ttl-old", None, "x", found_by="owner"),
+                          kit.row("q-0002", "other", "ttl-new", "x"),
+                          kit.row("q-0003", "ttl-old", "ttl-new", "x"),
+                          kit.row("q-0004", None, "ttl-new", "x", suspects=["other"])])
+        before = self.snapshot()
+        lines = queue.brief(self.diary).splitlines()
+        self.assertEqual(self.snapshot(), before)
+        self.assertIn("4 open override rows", lines[0])
+        self.assertIn("don't treat it as in force", lines[0])
+        self.assertEqual([line.split(":")[0].strip() for line in lines[1:]], ["q-0001", "q-0003", "q-0002", "q-0004"])
+        self.assertEqual(lines[2], "  q-0003: ttl-old (may be overridden by ttl-new)")
+        self.assertIn("subject not known yet; suspects: other", lines[4])
+        self.assertNotIn("evidence", "\n".join(lines[1:]))
+
+    def test_after_compaction_the_same_rows_without_the_interruption(self):
+        self.one()
+        first, again = queue.brief(self.diary), queue.brief(self.diary, compacted=True)
+        self.assertEqual(first.splitlines()[1:], again.splitlines()[1:])
+        self.assertIn("Before other work", first)
+        self.assertNotIn("Before other work", again)
+        self.assertIn("next natural break", again)
+        self.assertIn("don't treat it as in force", again)
+
+    def test_a_broken_diary_still_shows_its_rows(self):
+        self.one()
+        self.add(kit.decision("bad", supersedes=["missing"]))
+        text = queue.brief(self.diary)
+        self.assertIn("q-0001: ttl-old", text)
+        self.assertIn("can't be read in full", text)
+
+    def test_an_unreadable_queue_is_not_silent(self):
+        self.write_queue(None, raw="<<<<<<< HEAD\n[]\n")
+        self.assertIn("rows may be missing", queue.brief(self.diary))
+
+    def test_both_queues_in_hybrid(self):
+        self.ignore(HYBRID)
+        self.add(state("local words\n"), root="local")
+        self.write_queue([kit.row("q-0002", "ttl-old", "ttl-new", "TTL is per endpoint.")])
+        self.write_queue([kit.row("q-0001", "other", None, "local words", found_by="owner")], root="local")
+        text = queue.brief(self.diary)
+        self.assertIn("2 open override rows", text)
+        self.assertNotIn("local words", text)  # evidence stays in the full listing
+
+    def test_control_characters_never_reach_the_context(self):
+        self.add(kit.decision("ttl-old", "## TTL \x1b[31mred\x07 (June 2026)\n\nTTL.\n"))
+        self.one()
+        self.assertNotIn("\x1b", queue.brief(self.diary))
+
+
 class Cli(QueueCase):
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()

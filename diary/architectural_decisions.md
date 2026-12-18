@@ -127,6 +127,8 @@ The diary is permanently three files. Files grow without bound; old content is n
 # Index of the other entries in force
 
 - [Each AI assistant file gets one answer in .gitignore, or in .git/info/exclude in a Private project that keeps memtoad hidden from git; the diary is staged by name](records/decisions/assistant-files-answered-once-except-hidden-private.md)
+- [What 3.0b builds is decided by a read-only inspection of real projects, on the owner's request; the miss log is retired](records/decisions/inspection-replaces-the-miss-log.md)
+- [A SessionStart hook names the open rows on every start, resume, clear, compaction and fork; /startup still gives the full listing](records/decisions/open-rows-named-at-every-session-start.md)
 - [Without a store, a migrated entry's id is its heading's leading slug, even when text follows the date](records/decisions/migrate-ids-from-the-leading-slug.md)
 - [3.0.0 was released after the first real cut-over, before weeks of pilot use](records/decisions/release-3-0-after-the-first-cut-over.md)
 

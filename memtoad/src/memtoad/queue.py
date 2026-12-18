@@ -231,24 +231,10 @@ def build(diary_path, date=None):
     if report.errors:
         out += [f"CHECK FOUND {len(report.errors)} ERRORS. Fix these before working the queue:"]
         out += [f"  {p.path}: {p.message}" for p in report.errors]
-        unread = [r for r in diary.roots if os.path.isfile(os.path.join(r.path, "queue.json"))
-                  and r.path not in {q.root.path for q in diary.queues}]
-        out += [f"  {r.name}/queue.json can't be read, so rows may be missing below" for r in unread]
+        out += [f"  {r.name}/queue.json can't be read, so rows may be missing below" for r in _unread(diary)]
         out.append("")
 
-    open_rows, broken = [], []
-    for q in diary.queues:
-        for row in q.rows:
-            if not isinstance(row, dict) or model.validate_row(row):
-                broken.append((q, row))
-            elif row["state"] == "open":
-                open_rows.append((q, row))
-    # Rows about one subject stand together, in the order the first of them was found.
-    open_rows.sort(key=lambda qr: model.row_number(qr[1]["id"]))
-    first = {}
-    for _q, row in open_rows:
-        first.setdefault(model.row_value(row, "subject") or row["id"], model.row_number(row["id"]))
-    open_rows.sort(key=lambda qr: first[model.row_value(qr[1], "subject") or qr[1]["id"]])
+    open_rows, broken = _open_rows(diary)
     n = len(open_rows)
     out.append(f"OVERRIDE QUEUE: {n or 'no'} open row{'s' * (n != 1)}")
     for q, row in open_rows:
@@ -273,6 +259,72 @@ def build(diary_path, date=None):
         out += [f"  {r.id} (revisit {r.meta['revisit']}): {render.title(r)}" for r in due]
     out += _view_lines(diary_path, report)
     return fmt.printable("\n".join(out)) + "\n", bool(report.errors)
+
+
+def brief(diary_path, compacted=False) -> str:
+    """The open rows, one line each, for the hook that runs when a session starts, resumes or is compacted: sessions
+    run for days without /startup, and an open row nobody sees is never settled. Empty when there is nothing to show,
+    so a project with no open rows hears nothing. Read-only. A broken diary still shows every row that can be read.
+    After a compaction the rows are named again, but the task in hand isn't interrupted for them."""
+    report = check.run(diary_path)
+    diary = report.diary
+    by_id = {}
+    for r in diary.records:
+        by_id.setdefault(r.id, r)
+    open_rows, broken = _open_rows(diary)
+    unread = _unread(diary)
+    if not (open_rows or broken or unread):
+        return ""
+    n = len(open_rows)
+    out = []
+    if n:
+        head = f"MEMTOAD: {n} open override row{'s' * (n != 1)}. Each names a rule that may no longer hold: " \
+               "don't treat it as in force. "
+        if compacted:
+            out.append(head + "Named again after compaction: don't interrupt the task in hand for them. At the next "
+                       "natural break, offer to settle them, unless the user already chose to leave them open in this "
+                       "session (`memtoad queue list` gives the evidence and the actions).")
+        else:
+            out.append(head + "Before other work, show the rows to the user and offer to settle each, as the memtoad "
+                       "startup skill does (`memtoad queue list` gives the evidence and the actions). Leaving a row "
+                       "open is the user's choice.")
+    for _q, row in open_rows:
+        subject, by = model.row_value(row, "subject"), model.row_value(row, "by")
+        if subject is None:
+            what = "subject not known yet; suspects: " + (", ".join(model.row_value(row, "suspects")) or "none")
+        else:
+            record = by_id.get(subject)
+            name = render.title(record) if record else "no such record"
+            what = subject if name == subject else f"{subject} — {name}"
+        out.append(f"  {row['id']}: {what}" + (f" (may be overridden by {by})" if by else ""))
+    if broken or unread or report.errors:
+        out.append(f"MEMTOAD: the override queue can't be read in full ({len(report.errors)} check errors), so rows "
+                   "may be missing. Run `memtoad queue list` and show the user what it says.")
+    return fmt.printable("\n".join(out)) + "\n"
+
+
+def _open_rows(diary):
+    """(open rows, rows check can't read), each as (queue, row). Rows about one subject stand together, in the order
+    the first of them was found."""
+    open_rows, broken = [], []
+    for q in diary.queues:
+        for row in q.rows:
+            if not isinstance(row, dict) or model.validate_row(row):
+                broken.append((q, row))
+            elif row["state"] == "open":
+                open_rows.append((q, row))
+    open_rows.sort(key=lambda qr: model.row_number(qr[1]["id"]))
+    first = {}
+    for _q, row in open_rows:
+        first.setdefault(model.row_value(row, "subject") or row["id"], model.row_number(row["id"]))
+    open_rows.sort(key=lambda qr: first[model.row_value(qr[1], "subject") or qr[1]["id"]])
+    return open_rows, broken
+
+
+def _unread(diary):
+    """The roots whose queue.json exists but couldn't be read."""
+    return [r for r in diary.roots if os.path.isfile(os.path.join(r.path, "queue.json"))
+            and r.path not in {q.root.path for q in diary.queues}]
 
 
 def _where(diary, by_id, rec_id):

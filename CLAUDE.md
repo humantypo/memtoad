@@ -16,8 +16,9 @@ Project rules and status live in `diary/`; where other memory disagrees, the dia
 .claude-plugin/
   plugin.json                         — plugin manifest
 hooks/
-  hooks.json                          — registers the hook below
+  hooks.json                          — registers the hooks below
   check-diary-staged.sh               — PreToolUse: denies git commit while a tracked diary change is unstaged
+  show-open-rows.sh                   — SessionStart: names the override queue's open rows on start, resume and compaction
 skills/
   bootstrap/SKILL.md                  — sets up 3.0 records for a project
   upgrade/SKILL.md                    — moves an install to the current version, with a privacy audit

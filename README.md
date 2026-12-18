@@ -4,7 +4,7 @@ Persistent, readable project memory for Claude Code. Decisions, lessons, goals a
 
 > **3.0: memory that can't quietly go stale.**
 > - **Records, not hand-kept files.** Each decision, lesson and goal is its own file under `diary/records/`. The three diary files you read are generated from them, so they never drift from the source.
-> - **An override can't disappear.** When a rule may no longer hold and nobody has settled it, it becomes an open row in the **override queue**. Every open row is shown first at every `/startup`, until you settle or dismiss it.
+> - **An override can't disappear.** When a rule may no longer hold and nobody has settled it, it becomes an open row in the **override queue**. Every open row is named whenever a session starts, resumes or is compacted, and shown first at every `/startup`, until you settle or dismiss it.
 > - **Local scope.** In Hybrid and Private modes, what stays on this machine is decided by git's ignore rules, and a check makes sure nothing local reaches a tracked file.
 > - **One small tool, standard library only.** `memtoad` checks, renders, packs and upgrades. It needs Python 3.9 or later; macOS's own `python3` is enough.
 > - **Upgrading from 1.x or 2.0?** Run [`/upgrade`](#from-1x-or-20). It says what it will do, then leaves a clean 3.0 install.
@@ -14,6 +14,8 @@ Persistent, readable project memory for Claude Code. Decisions, lessons, goals a
 > **3.2: no conversation in git.** `/committer` stages the diary by name, so a notes file left in `diary/` stays out of the commit, and `check` reports it. Every AI assistant file a project holds gets an answer in `.gitignore`, once: `check` asks about each one no rule covers, in Shared only those that may hold a conversation, and `/committer` writes your answer, ignore or keep. In Hybrid and Private, bootstrap ignores the files that hold conversations and machine settings from the start, and `/upgrade` adds those rules to a project set up earlier and runs the same questions as a one-time audit. See [Tracking modes](#tracking-modes).
 >
 > **3.2.1:** `/upgrade`'s independent comparison now reads a 2.0 heading's date where the migration does, right after the author's slug, so a heading with a later dated note, such as `(July 2026) — SUPERSEDED (August 6, 2026)`, no longer stops the upgrade.
+>
+> **3.3: open rows reach every session.** Sessions often run for days without `/startup`, so open rows went unseen. A hook now names each open row whenever a session starts, resumes or is compacted, and tells Claude to offer to settle them before other work (after a compaction, at the next natural break); with none open it says nothing. The miss log is retired: session-historian no longer offers miss lines, and what to build next is decided by a read-only [inspection of real use](#measuring-real-use) you ask for. A Private project that keeps memtoad hidden from git through `.git/info/exclude` gets its assistant-file rules and answers there, never in `.gitignore`.
 
 ---
 
@@ -155,7 +157,7 @@ A manifest records what was rendered. A view someone edited by hand is never ove
 | Mode | Tracked (`diary/records/`) | On this machine only (`diary/local/`) | `.gitignore` |
 |---|---|---|---|
 | **Shared** | everything | — | `# diary/ is fully tracked` |
-| **Hybrid** | decisions, lessons, goals | `state.md`, the session view, session notes, the miss log | `diary/local/` |
+| **Hybrid** | decisions, lessons, goals | `state.md`, the session view, session notes | `diary/local/` |
 | **Private** | — | everything | `diary/` and `CLAUDE.md` |
 
 The mode comes from git's ignore rules, not a setting, so a fresh clone gets it right. Tracked views read only tracked records, a tracked queue row never quotes local text, and in Hybrid and Private `check` warns while the `.gitignore` rule isn't staged.
@@ -172,7 +174,8 @@ Only the `check` command looks at these. `render`, the queue and `upgrade` aren'
 
 `queue.json` (one per scope) holds one row per finding that a rule may no longer hold as written: which record (`subject`), what overrides it (`by`), the `evidence` quoted from a record or in the owner's own words, and who found it (`capture`, `owner`, `review`, `migration`, ...).
 
-- **`/startup` shows every open row first,** before the briefing, and offers to work them one at a time. Leaving one open is always an option.
+- **Every session hears about them.** A hook names each open row, one line each, whenever a session starts, resumes, is cleared or is compacted, and tells Claude to offer to settle them before other work. Sessions often run for days without `/startup`, and a row nobody sees is never settled. With no open row it prints nothing.
+- **`/startup` shows every open row first,** with its evidence and actions, before the briefing, and offers to work them one at a time. Leaving one open is always an option.
 - **You decide each row;** the tool carries the decision out, changing the record and the row together:
   - `supersede`: an existing record states the whole current rule instead;
   - `restate`: Claude drafts the complete current rule as a new record, you approve it, and it supersedes the subject;
@@ -180,9 +183,9 @@ Only the `check` command looks at these. `render`, the queue and `upgrade` aren'
   - `dismiss`: not an override, with your reason. It stays dismissed.
 - Rows are never deleted.
 
-### The miss log
+### Measuring real use
 
-`misses.md` gets one line, with your OK, each time stale or conflicting memory surfaced in a session: an unnoticed override, an open row acted against, a lost view edit, auto-memory or `CLAUDE.md` text acted on against the diary. Its tags count what the next version should fix.
+What to build next is decided by a **read-only inspection** of projects that use memtoad, run when you ask for one and before any deferred feature is built. Claude reads each project's git history, queue, Claude Code transcripts and auto-memory, writes nothing in the project, and reports counts and one-line paraphrases: how many sessions each row was open and how it was settled, which overrides were settled on the spot, written only in prose or missed, and where stale memory misled a session. The design describes the procedure (§4.9). It replaced the miss log (`misses.md`), which depended on each session noticing and asking, and recorded almost nothing; a `misses.md` from an earlier version is left where it is and no longer written.
 
 ### The review pack
 
@@ -196,7 +199,7 @@ Standard library only, Python 3.9+. The skills run it as `python3 -I <plugin>/me
 |---|---|
 | `check` | validate records, queues, the mode and the scope rules; print the `git add` line that stages the diary by name, and an `ask:` line for each AI assistant file `.gitignore` doesn't answer yet; writes nothing |
 | `render [--take PATH] [--dry-run]` | write the views from the records |
-| `queue list [--date YYYY-MM-DD]` | open rows with their actions, status proposals, and what is due for another look |
+| `queue list [--date YYYY-MM-DD] [--brief]` | open rows with their actions, status proposals, and what is due for another look; `--brief` gives one line per open row and nothing when none is open, for the session-start hook (`--after-compaction` drops the request to stop the task in hand) |
 | `queue add --found-by ... --evidence ...` | open a row |
 | `queue supersede / restate / retire / name / dismiss <row>` | carry out the owner's decision on a row |
 | `pack --at COMMIT --out FILE` | the review pack |
@@ -239,7 +242,7 @@ Runs inline, because the main conversation already has the session's context.
 - **Capture:** for every record the session added or changed, it asks whether it replaces, retires or narrows another. What is clear is settled in the records. What isn't becomes an open row (`memtoad queue add`), never a note in prose. An override you mention in passing becomes a row with your words.
 - **Objectives:** it proposes a status change; it sets one only on your word.
 - **`state.md`:** the Arc when a milestone finishes, Current State, and notes for today and the session before. In Hybrid, anything private goes only in `state.md`.
-- **The miss log,** only with your OK. Then `check` and `render`.
+- Then `check` and `render`.
 
 It never writes per-file change lists, "Status: COMPLETE" announcements, verification steps, or anything git already holds.
 
@@ -254,6 +257,10 @@ Runs inline. If session-historian hasn't run since the work being committed, it 
 ### The commit hook
 
 A `CLAUDE.md` instruction to run `/committer` is easy to skip, and a commit made some other way skips the diary, so the plugin ships a hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) that registers for every project with the plugin installed. On `git commit` it passes when the project has no `diary/`, when only documentation is staged, or when git ignores the whole diary (Private). With 3.0 records it denies a commit only while a change to `diary/records/` or a view is left unstaged, pointing to `/committer`. It looks at the same paths `/committer` stages: a stray file elsewhere in `diary/` is `check`'s to report, not a reason to deny every commit. In a 1.x or 2.0 diary it points to `/upgrade` instead; staging `diary/` by hand still lets that commit through.
+
+### The session-start hook
+
+`/startup` shows the override queue, but in real projects sessions run for days across compactions and rarely start with it, so open rows went unseen. The plugin's second hook (`hooks/show-open-rows.sh`, `SessionStart`) runs whenever a session starts, resumes, is cleared, is compacted or is forked. It runs `memtoad queue list --brief` in the project and puts its lines in Claude's context: each open row with the rule that may no longer hold and what may override it, and an instruction not to treat those rules as in force and to offer to settle the rows before other work. After a compaction it names them again without asking Claude to stop the task in hand: the offer waits for the next natural break, and a row you chose to leave open isn't asked about again that session. It prints nothing when the project has no 3.x diary, when `python3` is missing or older than 3.9, or when no row is open, and it never blocks a session. A broken diary still shows the rows it can read, and if the tool fails outright the hook says the queue couldn't be read, never nothing.
 
 ### `grill-me` — interrogates a plan using project context
 
@@ -323,8 +330,9 @@ memtoad/                              (this repository)
 │   ├── plugin.json                   # plugin manifest
 │   └── marketplace.json              # marketplace manifest (for /plugin marketplace add)
 ├── hooks/
-│   ├── hooks.json                    # registers the hook below
-│   └── check-diary-staged.sh         # PreToolUse: the commit hook
+│   ├── hooks.json                    # registers the hooks below
+│   ├── check-diary-staged.sh         # PreToolUse: the commit hook
+│   └── show-open-rows.sh             # SessionStart: names the open rows
 ├── skills/
 │   ├── bootstrap/SKILL.md            # sets up 3.0 records for a project
 │   ├── upgrade/SKILL.md              # moves an install to the current version, with a privacy audit
@@ -354,8 +362,8 @@ diary/
 ├── lessons_learned.md                # generated view
 ├── session_context.md                # generated view (Shared; in local/ otherwise)
 ├── records/                          # tracked: decisions/, lessons/, goals/, carried/, queue.json, .render-manifest.json;
-│                                     #   in Shared also state.md and misses.md
-└── local/                            # Hybrid and Private, ignored by git: state.md, misses.md, the session view, queue.json,
+│                                     #   in Shared also state.md
+└── local/                            # Hybrid and Private, ignored by git: state.md, the session view, queue.json,
                                       #   .render-manifest.json; in Private also every record directory
 ```
 

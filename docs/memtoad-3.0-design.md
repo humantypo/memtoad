@@ -1,7 +1,7 @@
 # Memtoad 3.0 — design
 
-Status: **revision 6, built and released as 3.0.0 on 2026-12-02.** The owner counted the cut-over on Install B as the
-pilot (§5.1).
+Status: **revision 7.** Revision 6 was built and released as 3.0.0 on 2026-12-02; the owner counted the cut-over on
+Install B as the pilot (§5.1). Revision 7 is in 3.3.0.
 
 This design came out of real use of memtoad 2.0.1 in two long-running projects, written about here only as installs.
 **Install A** is the first and largest. **Install B** was forked from it, with enhanced memory turned on. It was
@@ -17,6 +17,10 @@ Revision 6 cuts it back, after a complexity review at the halfway point
 ([memtoad-3.0-complexity-review.md](memtoad-3.0-complexity-review.md)). **A mechanism needs a failure that happened or a
 requirement of the owner's.**
 
+Revision 7 (3.3.0, 2026-12-18) follows the first inspection of real use (§4.9, §5.1). Sessions rarely start with
+`/startup`, so a hook now names the open rows whenever a session starts, resumes or is compacted (§4.12). The miss log
+recorded almost nothing, so an inspection of real use, run on the owner's request, replaced it (§4.9).
+
 **How the design got here, what was rejected and why, and the lessons from the reviews are in
 [memtoad-3.0-design-history.md](memtoad-3.0-design-history.md). Read it before changing this design.** It explains
 several choices that would otherwise look arbitrary, and it records alternatives that were tried on paper and
@@ -29,14 +33,14 @@ dropped.
 - Markdown records as the source of truth, with strict JSON front matter;
 - a small standard-library tool (§4.10);
 - the capture question;
-- a **tracked override queue**, shown first at startup and in the review pack;
+- a **tracked override queue**, named at every session start, shown first at startup and in the review pack;
 - the review pack;
 - a "diary wins" instruction;
-- a miss log;
+- an inspection of real use, which replaced the miss log in revision 7 (§4.9);
 - local scope by tracking mode, so existing Shared, Hybrid and Private installs migrate unchanged (§4.11);
 - a migration with a line-by-line coverage check (§4.8).
 
-**3.0b** features are built one at a time, each only when the pilot's miss log shows the failure it addresses, and
+**3.0b** features are built one at a time, each only when an inspection of real use shows the failure it addresses, and
 each with an acceptance test written before it is built (§5).
 
 ---
@@ -98,8 +102,8 @@ Install A's store is about 33 MB. The survey counted entries by pointer and didn
 
 - **No known override can disappear.** Every known override is settled in the records, dismissed with the owner's
   reason, or an **open row** in the queue. It may be known from the owner's list at migration, from capture, from a
-  review, or from the owner. An open row is shown first at every startup until it is settled
-  or dismissed. A review pack shows the tracked queue's open rows, so in Hybrid it doesn't hold the local ones, and Private
+  review, or from the owner. An open row is named whenever a session starts, resumes or is compacted, and shown first
+  at every startup, until it is settled or dismissed. A review pack shows the tracked queue's open rows, so in Hybrid it doesn't hold the local ones, and Private
   has no pack. No row is ever deleted.
 - **Nothing is lost in migration.** Every non-blank line of the 2.0 files is accounted for in the migrated records,
   checked twice before anything is deleted, and the originals stay in git and in a backup outside the project (§4.8).
@@ -112,8 +116,8 @@ Install A's store is about 33 MB. The survey counted entries by pointer and didn
 - An override that nobody has noticed is still missed. Capture and the owner find overrides; 3.0a makes sure a found
   one is never lost.
 - Auto-memory and hand-written `CLAUDE.md` text still load by themselves and can contradict the records within a
-  session. 3.0a states precedence ("the diary wins", §4.7) and **tests it in the pilot**: every time Claude acts on
-  them against the diary, it goes in the miss log. If that happens, the auto-memory audit in 3.0b is triggered.
+  session. 3.0a states precedence ("the diary wins", §4.7) and **tests it in real use**: an inspection (§4.9) counts
+  every time Claude acts on them against the diary. If that happens, the auto-memory audit in 3.0b is triggered.
 - **A dismissal stays dismissed.** Nothing reopens it by itself. Capture asks about records a session changed, and anyone
   can raise the override again as a new row. An edit made outside a session, and not noticed, isn't asked about.
 - **That a list shown every time leads to settlement is the pilot's hypothesis,** not a result (§5.1).
@@ -181,7 +185,7 @@ default (`null`, or `[]` for `supersedes`). A field that isn't allowed for the k
 - Files are written with sorted keys, two-space indentation and non-ASCII kept as is. A hand edit may format otherwise.
 - Files are written atomically (a temporary file, then a rename), so a crash can never truncate a queue.
 
-`misses.md` is a plain log, not a record (§4.9).
+A `misses.md` left by an earlier version is a plain log, not a record, and nothing writes it now (§4.9).
 
 **Nothing under a root is skipped silently.** A root holds `state.md`, the four record directories with `<id>.md`
 files directly inside them, and the known files `queue.json`, `.render-manifest.json`, `misses.md`
@@ -304,7 +308,7 @@ its history is git. In Hybrid and Private, `state.md` is local and keeps no hist
 objective progress claims:** progress lives only in the generated objectives (§4.4). Current State is still free
 prose, so this is a **writing rule** in session-historian's instructions, not a schema guarantee. It removes the place
 where Install B's split arose (Open Items as a second, hand-kept progress list), but a breach is still possible. A
-breach is logged in the miss log (§4.9).
+breach is what an inspection of real use looks for (§4.9).
 
 Open status proposals are listed at startup until the owner confirms (set `status`) or rejects them; either way the
 record is edited and `proposed_status` cleared. Goals are written or approved by the owner one by one, never inferred. Only
@@ -324,7 +328,7 @@ records have errors, and never overwrites a file. It says what it leaves out: au
 - **Memtoad never rewrites or deletes** existing auto-memory files. The one exception is that single new entry at
   bootstrap: with the owner's consent, Claude creates it through Claude Code's ordinary memory mechanism, as any
   memory is created. Memtoad itself writes no auto-memory file.
-- **Detection and import** of conflicting auto-memory entries are 3.0b, triggered by the miss log (§5).
+- **Detection and import** of conflicting auto-memory entries are 3.0b, triggered by what an inspection finds (§5).
 
 ### 4.8 Migration
 `memtoad migrate` **writes nothing into place.** It builds the migrated tree and a report in a scratch directory, and
@@ -444,11 +448,27 @@ run by the `/upgrade` skill. It turns a 1.x or 2.0 install into a clean 3.0 one.
   checks each line at its exact place in its record or field, checks each record's scope against its file's, and runs
   `memtoad check` on the result.
 
-### 4.9 The miss log
-`misses.md` is tracked in Shared (`diary/records/misses.md`) and local in Hybrid and Private (`diary/local/misses.md`),
-because it is built from session events. It gets one line per incident where stale or conflicting memory surfaced,
-written when the owner corrects Claude or Claude notices, with the owner's OK. Each line has the date, what surfaced,
-how it was caught, and its **source**:
+### 4.9 Inspection of real use
+What 3.0b builds is decided by a **read-only inspection** of projects that use memtoad. It replaced the miss log in
+revision 7. The miss log (`misses.md`, one tagged line per incident, written when a session noticed one and the owner
+agreed) depended on both, and in the first inspection it held three of about sixteen qualifying events in two
+projects; the pilot install's nine had none. An inspection reads what happened instead of what a session thought to report.
+
+- **When:** on the owner's request, and always before a 3.0b feature is built or exit criteria 4 to 6 are judged.
+  Never on a schedule.
+- **What it reads,** per project, since a stated date: the git history of the records and queues, the queue files,
+  Claude Code's session transcripts for the project (parsed, never read whole), and the project's auto-memory.
+- **What it counts:**
+  - for each queue row, when it was opened and settled, how many sessions saw it open, how it was settled, and whether
+    at a session start or mid-session;
+  - overrides settled on the spot in the records, given a row, or written only in prose with no `supersedes`, `retired`
+    or row;
+  - for each session, whether startup, session-historian and committer ran, and commits that bypassed committer;
+  - stale or conflicting memory that surfaced, each event classified by one source tag below;
+  - auto-memory files that hold project rules or contradict a record.
+- **Privacy:** it writes nothing in the inspected project. Its scripts and output stay in a scratch directory, the report
+  gives counts and one-line paraphrases rather than transcript text, and what reaches this repository names no project
+  or application (installs are named as in §1).
 
 | Source | What it means |
 |---|---|
@@ -461,7 +481,8 @@ how it was caught, and its **source**:
 | `needed-local` | A fact that should have been private had no home |
 | `detail-missed` | Needed detail wasn't loaded |
 
-One line is `- <YYYY-MM-DD> <tag>: <what surfaced>; <how it was caught>`. The tags are what §5.2's triggers count.
+The tags are what §5.2's triggers count, across inspections. A `misses.md` written by an earlier version stays where it
+is: `check` still knows the file, in the scope it had, and nothing writes it.
 
 ### 4.10 The code
 3.0a needs deterministic code: the renderer, the manifest, the lossless and coverage checks, the queue invariants
@@ -550,7 +571,7 @@ built to the requirements §5.2 records for local scope.
 | | `records/` (tracked) | `local/` (gitignored) |
 |---|---|---|
 | **Shared** | everything | nothing |
-| **Hybrid** | decisions, lessons, goals, tracked `carried/`, `queue.json`, the tracked manifest | `state.md`, `session_context.md`, `misses.md`, `queue.json` for rows from ignored sources, the local manifest, local `carried/` |
+| **Hybrid** | decisions, lessons, goals, tracked `carried/`, `queue.json`, the tracked manifest | `state.md`, `session_context.md`, an earlier version's `misses.md`, `queue.json` for rows from ignored sources, the local manifest, local `carried/` |
 | **Private** | nothing | everything; `CLAUDE.md` stays ignored, as in 2.0 |
 
 - **Which queues each mode has:** Shared has `records/queue.json` only, Hybrid has both, and Private has
@@ -576,7 +597,7 @@ built to the requirements §5.2 records for local scope.
 - **Real use:** the pilot (Install B) is Shared, so the exit-criteria reviews use complete pinned packs. Local scope is
   proven by the migration checks and this repo's shadow comparison (§5.1), not by weeks of use.
 
-### 4.12 Skills and the commit hook
+### 4.12 Skills and the hooks
 - **The skills read 3.0 records only** (the owner's decision in build step 12). In a 1.x or 2.0 diary each says that
   `/upgrade` moves it to 3.0, and stops; with no diary, it points to `/bootstrap`. The 2.0 and enhanced-memory paths
   are gone, so the plugin carries one way of working.
@@ -584,6 +605,16 @@ built to the requirements §5.2 records for local scope.
   is due for another look; then the views, and whether any isn't what the records say. A diary with errors still shows
   every row it can read. A rule with an open row is in doubt until it is settled. The owner decides every row, and
   leaving it open is always offered.
+- **The session-start hook** (revision 7). Sessions run for days across compactions and rarely start with `/startup`,
+  so rows went unseen: the first inspection found the 3.x startup had run once in two projects in two weeks. A
+  `SessionStart` hook runs `memtoad queue list --brief` on every start, resume, clear, compaction and fork. It puts one
+  line per open row in Claude's context (the rule that may no longer hold and what may override it), says not to treat
+  those rules as in force, and asks Claude to offer to settle them before other work. After a compaction it names them
+  again but doesn't ask Claude to interrupt the task in hand: the offer waits for the next natural break, and a row the
+  owner chose to leave open isn't raised again that session. Sessions compact several times a day, and asking each time
+  invites tuning the list out. It prints nothing without a 3.x
+  diary, without Python 3.9 or with no open row, and never blocks a session. A broken diary still shows its rows, and a
+  tool that fails outright is reported as a queue that couldn't be read, never as an empty one.
 - **session-historian:** capture (§4.3), the state record, and `memtoad render`.
 - **committer:** `memtoad check` and `memtoad render`, then stages `diary/`. It never runs capture. If session-historian
   hasn't run this session, it says so and asks.
@@ -610,8 +641,9 @@ built to the requirements §5.2 records for local scope.
    Install B, this repo (Hybrid, no store), and a Private fixture.
 3. **The seeded queue is cleared.** Every override the owner listed for the install was an open row before the first 3.0
    startup, and is now `applied` or `dismissed` with a reason. An empty list is the owner's explicit statement.
-4. **Real use.** At least **4 weeks and 20 working sessions** on the pilot install with 3.0a, with the miss log kept
-   throughout. It also measures how old open rows get, how each was settled, and whether one was corrected later.
+4. **Real use.** At least **4 weeks and 20 working sessions** on the pilot install with 3.0a, followed by an inspection
+   (§4.9). The inspection also measures how many sessions open rows last, how each was settled, and whether one was
+   corrected later.
 5. **No override found and then lost.** At the end, a spot check finds no override that is visible in record prose
    but has neither a `supersedes` relation nor a queue row. The check is the owner plus one cross-model review of a
    pack, asked specifically to look for one.
@@ -625,8 +657,24 @@ holds: the owner settled Install B's four seeded rows on 2026-12-03 (three super
 release. They stay the check on 3.0 in real use, and their findings are what 3.0b's triggers (§5.2) count. This repo's own diary was upgraded to 3.0 records the same day, as the
 first real run of `/upgrade`.
 
+**The first inspection,** on 2026-12-18, covered the pilot install and a third project (Hybrid) from their cut-overs, about
+two weeks and 130 commits. It was not yet the criterion-4 review: the period was short, and the miss log had hardly been kept.
+- **Rows were settled when someone raised them, and nothing raised them.** The 3.x `/startup` ran once in the two
+  projects, with no row open; sessions ran for days across compactions. Rows the agent raised mid-session with evidence
+  and a recommendation were settled within the hour; rows left "for the next startup" waited six days. Hence the
+  session-start hook (§4.12).
+- **Detection was not the gap.** Capture noticed the overrides when they happened, and settled most on the spot: 45 of
+  51 in the third project needed no row. The one costly miss was a premise about an outside library, never re-tested,
+  which no search of the diary would have found.
+- **Six overrides in the pilot install were written only in prose** ("narrows", "supersedes the earlier wording") with
+  no `supersedes` and no row, and four left two rules in force for 5 to 12 days. That is evidence for the override
+  linter's trigger (§5.2).
+- **The miss log held three of about sixteen qualifying events,** none of the pilot install's nine. Hence the inspection (§4.9).
+- **Project rules leak into auto-memory,** and settling a row doesn't reach it: evidence for the auto-memory audit's
+  trigger (§5.2).
+
 ### 5.2 Stage 2 (3.0b): each feature has its own trigger
-A feature is built only when its **trigger** is met, usually **2 or more pilot misses from its source**, or an explicit
+A feature is built only when its **trigger** is met, usually **2 or more findings of its source in an inspection**, or an explicit
 need from the owner. Each feature gets a written **acceptance test** first. The reviewers' requirements for each,
 recorded during the design reviews, come with it:
 
@@ -641,7 +689,7 @@ recorded during the design reviews, come with it:
 | Search suggestions | `unnoticed-override` persists after the linter | Suggestions only, never rendered; they reach the queue only when the owner accepts one |
 | Code check | Forks recur (`unnoticed-override` on code) | A verification link on decisions that replace a live path; any checker gives warnings only, measured on a labelled set |
 
-A source with **no misses during the pilot** means that feature isn't built. That is the point of measuring first.
+A source with **no findings in the inspections** means that feature isn't built. That is the point of measuring first.
 
 ## 6. Open
 - **Fold common local workarounds into memtoad.** Install A built:

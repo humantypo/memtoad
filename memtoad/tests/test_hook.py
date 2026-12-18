@@ -171,5 +171,84 @@ class Hybrid(HookCase):
         self.assertTrue(self.denied())
 
 
+SESSION_HOOK = os.path.join(os.path.dirname(HOOK), "show-open-rows.sh")
+
+
+@unittest.skipUnless(os.path.exists("/bin/bash") and shutil.which("python3"), "needs /bin/bash and python3")
+class SessionStart(RepoCase):
+    """The session-start hook (design §4.12): the open rows into Claude's context, or nothing. Never a failure."""
+
+    def run_hook(self, cwd=None, project_dir=None, path=None, source="resume"):
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        if project_dir:
+            env["CLAUDE_PROJECT_DIR"] = project_dir
+        if path is not None:
+            env["PATH"] = path
+        res = subprocess.run(["/bin/bash", SESSION_HOOK], input=json.dumps({"cwd": cwd or self.top, "source": source}),
+                             capture_output=True, text=True, env=env)
+        self.assertEqual((res.returncode, res.stderr), (0, ""))
+        return res.stdout
+
+    def test_open_rows_are_shown(self):
+        self.add(kit.decision("rule-a"))
+        self.add(kit.decision("rule-b"))
+        self.write_queue([kit.row("q-0001", "rule-a", "rule-b", "Rule.")])
+        out = self.run_hook()
+        self.assertIn("1 open override row", out)
+        self.assertIn("q-0001: rule-a", out)
+
+    def test_after_compaction_the_task_goes_on(self):
+        self.add(kit.decision("rule-a"))
+        self.write_queue([kit.row("q-0001", "rule-a", None, "Rule.", found_by="owner")])
+        for source in ("startup", "resume", "clear", "fork"):
+            self.assertIn("Before other work", self.run_hook(source=source), source)
+        out = self.run_hook(source="compact")
+        self.assertIn("q-0001: rule-a", out)
+        self.assertIn("don't treat it as in force", out)
+        self.assertIn("don't interrupt the task in hand", out)
+        self.assertNotIn("Before other work", out)
+
+    def test_the_project_directory_wins_over_cwd(self):
+        self.add(kit.decision("rule-a"))
+        self.write_queue([kit.row("q-0001", "rule-a", None, "Rule.", found_by="owner")])
+        sub = os.path.join(self.top, "src")
+        os.makedirs(sub)
+        self.assertEqual(self.run_hook(cwd=sub), "")
+        self.assertIn("q-0001", self.run_hook(cwd=sub, project_dir=self.top))
+
+    def test_silent_without_open_rows(self):
+        self.add(kit.decision("rule-a"))
+        self.assertEqual(self.run_hook(), "")
+        self.write_queue([kit.row("q-0001", "rule-a", None, "Rule.", found_by="owner", state="dismissed", reason="no")])
+        self.assertEqual(self.run_hook(), "")
+
+    def test_silent_without_a_3_x_diary(self):
+        self.assertEqual(self.run_hook(), "")
+        os.makedirs(os.path.join(self.top, "diary"), exist_ok=True)
+        with open(os.path.join(self.top, "diary", "lessons_learned.md"), "w") as fh:
+            fh.write("## a 2.0 lesson\n")
+        self.assertEqual(self.run_hook(), "")
+        self.assertEqual(self.run_hook(cwd=os.path.join(self.top, "no-such-directory")), "")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads any file")
+    def test_a_crash_is_not_an_empty_queue(self):
+        self.add(kit.decision("rule-a"))
+        queue_file = self.write_queue([kit.row("q-0001", "rule-a", None, "Rule.", found_by="owner")])
+        os.chmod(queue_file, 0)
+        try:
+            self.assertIn("couldn't be read", self.run_hook())
+        finally:
+            os.chmod(queue_file, 0o644)
+
+    def test_silent_without_python(self):
+        self.add(kit.decision("rule-a"))
+        self.write_queue([kit.row("q-0001", "rule-a", None, "Rule.", found_by="owner")])
+        bin_dir = os.path.join(self.tmp, "bin")  # the shell's tools, without python3
+        os.makedirs(bin_dir)
+        for tool in ("cat", "dirname"):
+            os.symlink(shutil.which(tool), os.path.join(bin_dir, tool))
+        self.assertEqual(self.run_hook(path=bin_dir), "")
+
+
 if __name__ == "__main__":
     unittest.main()

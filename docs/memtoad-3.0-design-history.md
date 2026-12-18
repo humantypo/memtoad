@@ -28,7 +28,8 @@ then both reviewers checked that reading and the revision, for up to three confi
 | **3** | Markdown records as the source; generated views; a blocking list; a deterministic linter; a freshness watermark; three-way view protection; a review pack; search and the hook deferred | Review 3. The direction was agreed. The new consistency machinery was found underspecified (the blocking list wasn't stored data; the watermark and hash were undefined), and several claims were bigger than the mechanisms. **The owner chose two stages, and "restate and supersede" for partial overrides** |
 | **4** | 3.0a: records, a simple renderer, capture, a **tracked override queue**, a pack that includes it, precedence stated, a miss log. 3.0b: each other feature built only when the miss log triggers it | Review 3's confirmation rounds converged: **32 of 32 findings agreed by both reviewers**. Six small issues from the last round were fixed afterwards without review (§4). Starting to build raised five questions the design didn't answer: the code, tracking modes, levels at migration, the skills, and the release path |
 | **5** | Revision 4 plus: a standard-library `memtoad` tool that checks, renders, packs and migrates, using strict JSON front matter; local scope by tracking mode (two roots, a queue per scope, one row per override across queues); a migration with a line-by-line coverage check and a record-by-record shadow check; `/tidy` retired; a commit hook that needs a committer stamp | Leanings run 1: 22 of 24 findings agreed. The reviewers first cut the leanings back to Shared-only. **The owner put local scope back, because existing Hybrid and Private installs must migrate without losing information,** and made that no-loss requirement explicit. The owner also chose JSON and retired `/tidy`. Run 2, on the fixes: 16 of 16 agreed; GPT called it converged; Grok's three last issues were fixed without review (§4) |
-| **6** (current) | A cut. Dropped: text hashes and reopening; one-row-per-override keys; applied rows as history; edit tracing in views; the status block; the committer stamp; pinned and incremental packs with a review log; the reason check; the `objective` commands; line-hash seeds; `--tracking`; canonical-form warnings; the session self-report. Migration, the record format and local scope are frozen | The owner, at the halfway point: "make sure we are not adding infrastructure for the sake of infrastructure". A complexity review (43 of 44 findings agreed; Grok converged, GPT not) answered "partly yes". **The owner chose the trimmed 3.0a** over a smaller 2.1, accepted that a dismissal stays dismissed and that a change settled on the spot gets no row, and accepted the rest |
+| **6** | A cut. Dropped: text hashes and reopening; one-row-per-override keys; applied rows as history; edit tracing in views; the status block; the committer stamp; pinned and incremental packs with a review log; the reason check; the `objective` commands; line-hash seeds; `--tracking`; canonical-form warnings; the session self-report. Migration, the record format and local scope are frozen | The owner, at the halfway point: "make sure we are not adding infrastructure for the sake of infrastructure". A complexity review (43 of 44 findings agreed; Grok converged, GPT not) answered "partly yes". **The owner chose the trimmed 3.0a** over a smaller 2.1, accepted that a dismissal stays dismissed and that a change settled on the spot gets no row, and accepted the rest |
+| **7** (current) | Revision 6, with the open rows named by a `SessionStart` hook at every start, resume and compaction, and a read-only inspection of real use, run on the owner's request, in place of the miss log | The first inspection of two real projects (2026-12-18): sessions rarely began with `/startup`, so open rows went unseen until an agent raised them mid-session; the miss log held three of about sixteen qualifying events; and capture had noticed the overrides, so detection, which an outside reader had proposed vector search for, was not the gap |
 
 ## 2. Alternatives rejected, and why
 
@@ -96,7 +97,7 @@ These are general lessons for memtoad's own diary and for anyone designing with 
    your tool, the memory isn't neutral. Generate the vendor-specific views from portable files, not the other way round.
 8. **Grep counts over transcripts are upper bounds.** They don't show that retrieval ran, or that it was needed. Don't
    build retrieval features on them; instrument first (the miss log).
-9. **Let evidence decide what to build.** Every deferred feature has a trigger in the miss log and needs a written
+9. **Let evidence decide what to build.** Every deferred feature has a trigger, counted by an inspection of real use since revision 7 (in the miss log before), and needs a written
    acceptance test before it's built. A failure source with no misses during the pilot means its feature isn't built.
 10. **Reviewers need the full picture.** Background, the decision being asked, the verified evidence, the constraints,
     and the history of earlier rounds. With those, the reviewers' findings were specific and checkable. Asking the open
@@ -117,6 +118,11 @@ These are general lessons for memtoad's own diary and for anyone designing with 
     Nobody asked what could go until the owner did. At a fixed point, review for cuts, with the evidence for each
     mechanism beside its cost.
 16. **The author's simplifications need review as much as the features.** Three of the author's proposed cuts were unsafe.
+
+17. **Measure what happened, not what a session reports.** The miss log asked each session to notice its own misses and
+    the owner to approve a line; it recorded almost nothing. Reading the projects' transcripts and history once found
+    what the log had missed, and that the queue's one display point, `/startup`, was hardly ever reached. A mechanism
+    that depends on a step people skip should be checked against how they actually work.
 
 ## 4. Review status
 

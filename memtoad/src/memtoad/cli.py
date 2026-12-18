@@ -102,6 +102,9 @@ def cmd_pack(args) -> int:
 
 
 def cmd_queue_list(args) -> int:
+    if args.brief:
+        print(queue.brief(args.diary, compacted=args.after_compaction), end="")
+        return 0
     try:
         text, errors = queue.build(args.diary, args.date)
     except queue.QueueError as exc:
@@ -183,6 +186,10 @@ def _add_queue_commands(sub) -> None:
     lst = group.add_parser("list", help="open rows with their actions, objectives and proposals; writes nothing")
     lst.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
     lst.add_argument("--date", help="today, YYYY-MM-DD: also show what is due for another look")
+    lst.add_argument("--brief", action="store_true",
+                     help="one line per open row, and nothing when no row is open (the session-start hook)")
+    lst.add_argument("--after-compaction", action="store_true",
+                     help="with --brief: name the rows without asking to stop the task in hand")
     lst.set_defaults(func=cmd_queue_list)
     new = group.add_parser("add", help="add an open row for an override that isn't settled on the spot")
     new.add_argument("--diary", default="diary", help="the diary directory (default: diary)")
