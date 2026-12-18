@@ -512,6 +512,11 @@ built to the requirements §5.2 records for local scope.
   Outside a git repository the directories decide, and `check` says scope wasn't verified. A Hybrid or Private rule
   that a clone won't have (in `.git/info/exclude`, a global file, or a `.gitignore` that isn't staged) is a warning. That is the
   only guard: if the rule is never committed, a clone reads as Shared, with nothing to show it.
+  **One exception, the hidden project:** a Private project whose diary is ignored through `.git/info/exclude` keeps
+  memtoad out of git on purpose, since even a `.gitignore` line would say it is there. That is the owner's choice, so
+  it isn't a warning; `check`'s note says memtoad is hidden and that a clone doesn't have the rules. In a hidden
+  project a rule in `.git/info/exclude` answers an assistant-file question, and upgrade and the committer write the
+  assistant rules and answers there, never in `.gitignore`.
 - **The leak invariant is that git tracks nothing local.** The local set is `diary/local/` in Hybrid and the whole
   diary directory in Private, where the views are local too. An ignore rule alone doesn't ensure
   it: one `git add -f` defeats the rule for that file. `check` therefore requires:

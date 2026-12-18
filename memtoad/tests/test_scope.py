@@ -242,13 +242,25 @@ class PrivateLeaks(RepoCase):
         self.assertEqual(report.errors, [])
         self.assertTrue(any("still in the last commit" in m for m in messages(report, "warning")))
 
-    def test_a_rule_that_does_not_travel_with_clones_is_a_warning(self):
+    def test_a_diary_hidden_through_exclude_is_noted_not_warned(self):
+        # Keeping memtoad out of git on purpose: even a .gitignore line would say it is there.
         self.private()
         os.remove(os.path.join(self.top, ".gitignore"))
         with open(os.path.join(self.top, ".git", "info", "exclude"), "a") as fh:
             fh.write("diary/\n")
         report = check.run(self.diary)
-        self.assertEqual(report.errors, [])
+        self.assertEqual((report.diary.problems, report.diary.hidden), ([], True))
+        self.assertIn("hidden from git", report.scope_note)
+        self.assertIn("a clone doesn't have", report.scope_note)
+
+    def test_a_global_rule_for_the_diary_still_warns(self):
+        self.private()
+        os.remove(os.path.join(self.top, ".gitignore"))
+        excludes = os.path.join(self.tmp, "global-ignore")
+        fmt.write_text(excludes, "diary/\n")
+        git(self.top, "config", "core.excludesFile", excludes)
+        report = check.run(self.diary)
+        self.assertFalse(report.diary.hidden)
         self.assertTrue(any("a clone won't have it" in m for m in messages(report, "warning")), messages(report))
 
 
@@ -430,6 +442,32 @@ class AroundTheDiary(RepoCase):
             text = fh.read()
         block = text.split("```\n# Memtoad: AI assistant files\n", 1)[1].split("```", 1)[0]
         self.assertEqual(block.split(), list(scope.ASSISTANT_LOCAL))
+
+    def hide(self, rules):
+        """Private, with everything in .git/info/exclude and nothing in .gitignore."""
+        self.add(state(), root="local")
+        with open(os.path.join(self.top, ".git", "info", "exclude"), "a") as fh:
+            fh.write("diary/\nCLAUDE.md\n" + rules)
+
+    def test_in_a_hidden_project_exclude_answers_and_questions_name_it(self):
+        self.hide(".claude/\n")
+        self.put(".claude/settings.local.json")
+        self.put(".mcp.json", "{}\n")
+        report = self.project()
+        self.assertTrue(report.diary.hidden)
+        self.assertEqual([a[0] for a in report.diary.asks], [".mcp.json"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["check", "--diary", self.diary])
+        self.assertIn("Ignore it (.mcp.json in .git/info/exclude), or keep it in git (!.mcp.json in "
+                      ".git/info/exclude)?", out.getvalue())
+
+    def test_a_tracked_conversation_in_a_hidden_project_names_exclude(self):
+        self.hide("")
+        self.put(".aider.chat.history.md")
+        git(self.top, "add", ".aider.chat.history.md")
+        self.assertTrue(any("add .aider.chat.history.md to .git/info/exclude" in m
+                            for m in messages(self.project(), "error")))
 
     def test_check_prints_each_question(self):
         self.hybrid()

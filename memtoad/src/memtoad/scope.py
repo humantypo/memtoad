@@ -74,7 +74,21 @@ def check_git(diary: layout.Diary, project: bool = False) -> str:
     except gitscope.GitError as exc:
         diary.error(diary.path, f"scope can't be verified: {exc}")
         return "scope NOT verified: git failed"
+    if diary.hidden:
+        return ("scope verified with git; memtoad is hidden from git here: its rules are in .git/info/exclude, which a "
+                "clone doesn't have")
     return "scope verified with git"
+
+
+def in_exclude(rule_file: str) -> bool:
+    """Whether a rule is in the repository's own .git/info/exclude (or a worktree's)."""
+    return rule_file.replace(os.sep, "/").endswith("info/exclude")
+
+
+def hidden(probe: str, top: str) -> bool:
+    """A Private project whose diary is ignored through .git/info/exclude keeps memtoad out of git on purpose: even a
+    .gitignore line would say it is there. `probe` is a path under diary/records/."""
+    return in_exclude(gitscope.rule_source(probe, top).rsplit(":", 1)[0])
 
 
 def _check_git(diary: layout.Diary, top: str, project: bool) -> None:
@@ -91,7 +105,9 @@ def _check_git(diary: layout.Diary, top: str, project: bool) -> None:
     elif rec_ignored:
         diary.mode = "private"
         local_set = diary.path  # in Private the views and the 2.0 originals beside local/ are local too
-        _warn_if_not_shared(diary, "diary/", rec_probe, gitscope.relative(diary.path, top), top)
+        diary.hidden = hidden(rec_probe, top)
+        if not diary.hidden:  # hidden is the owner's choice, and the note says what it costs
+            _warn_if_not_shared(diary, "diary/", rec_probe, gitscope.relative(diary.path, top), top)
     elif loc_ignored:
         diary.mode = "hybrid"
         _warn_if_not_shared(diary, "local/", loc_probe, gitscope.relative(local, top), top)
@@ -153,9 +169,12 @@ def _check_strays(diary: layout.Diary, top: str) -> None:
                                      "to .gitignore")
 
 
-def travels(rule_file: str) -> bool:
-    """A rule in one of the repository's .gitignore files, which every clone has. One in .git/info/exclude or a global
-    file (Claude Code writes `**/.claude/settings.local.json` into ~/.config/git/ignore) protects this machine only."""
+def travels(rule_file: str, hidden_project: bool = False) -> bool:
+    """A rule that answers for the project: one in its .gitignore files, which every clone has. One in .git/info/exclude
+    or a global file (Claude Code writes `**/.claude/settings.local.json` into ~/.config/git/ignore) protects this
+    machine only, except that in a hidden project .git/info/exclude is where all of memtoad's rules live."""
+    if hidden_project and in_exclude(rule_file):
+        return True
     return bool(rule_file) and not os.path.isabs(rule_file) and not rule_file.startswith(".git/")
 
 
@@ -177,18 +196,18 @@ def _check_assistant_files(diary: layout.Diary, top: str) -> None:
         if not in_index and not on_disk:
             continue
         rule = gitscope.matching_rule(rel, top)
-        rule = rule if rule is not None and travels(rule[0]) else None
+        rule = rule if rule is not None and travels(rule[0], diary.hidden) else None
         kept = rule is not None and rule[1].startswith("!")
 
         def ignored_inside():  # by a rule such as `.gemini/*`; one subprocess per file, so only when needed
             names = [gitscope.relative(p, top) for p in on_disk]
             return not in_index and set(names) <= gitscope.ignored(names, top, use_index=False) and all(
-                travels(gitscope.rule_source(n, top).rsplit(":", 1)[0]) for n in names)
+                travels(gitscope.rule_source(n, top).rsplit(":", 1)[0], diary.hidden) for n in names)
 
         if keeps_local and local and not kept:
             for found in sorted(in_index):
                 diary.error(os.path.join(top, found), f"holds {what}, and git tracks it; remove it with "
-                                                      f"`git rm --cached` and add {entry} to .gitignore")
+                                                      f"`git rm --cached` and add {entry} to {diary.ignore_file}")
             for found in sorted(set(gitscope.committed(rel, top)) - in_index):
                 diary.warning(os.path.join(top, found), f"holds {what} and is still in the last commit; commit its "
                                                         "removal. Earlier commits keep it")

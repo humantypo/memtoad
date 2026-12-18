@@ -77,6 +77,12 @@ class Diary:
     problems: list = field(default_factory=list)
     stage: list = field(default_factory=list)  # what git tracks of the diary, to stage by name (scope.py)
     asks: list = field(default_factory=list)  # (entry, what, tracked, may hold a conversation): a question (scope.py)
+    hidden: bool = False  # Private, with the diary's rule in .git/info/exclude: memtoad leaves no trace in git (scope.py)
+
+    @property
+    def ignore_file(self) -> str:
+        """Where an answer about an assistant file is written."""
+        return ".git/info/exclude" if self.hidden else ".gitignore"
 
     def error(self, path, message):
         self.problems.append(Problem("error", path, message))

@@ -91,6 +91,12 @@ def matching_rule(path: str, top: str):
     return os.fsdecode(parts[0]), os.fsdecode(parts[2])
 
 
+def git_path(name: str, top: str) -> str:
+    """A path inside the repository's git directory, such as info/exclude, as git resolves it (worktrees included)."""
+    out = os.fsdecode(_run(["rev-parse", "--git-path", name], top).stdout).strip()
+    return os.path.normpath(os.path.join(top, out))
+
+
 def tracked(path: str, top: str) -> list:
     """Files under a repository-relative path that are in the index, so the next commit would hold them."""
     return _split(_run(["ls-files", "-z", "--", path], top).stdout)

@@ -32,7 +32,8 @@ def cmd_check(args) -> int:
         print("stage the diary with: git add -A -- " + " ".join(shlex.quote(_rel(p)) for p in report.diary.stage))
     for entry, what, tracked, leak in report.diary.asks:
         print(f"ask: {entry}: {what}" + (", a possible privacy leak" if leak else "") + ("; git tracks it" if tracked else "")
-              + f". Ignore it ({entry} in .gitignore), or keep it in git (!{entry} in .gitignore)?")
+              + f". Ignore it ({entry} in {report.diary.ignore_file}), or keep it in git (!{entry} in "
+              f"{report.diary.ignore_file})?")
     errors, warnings, asks = len(report.errors), len(report.warnings), len(report.diary.asks)
     print(f"{errors} error{'s' * (errors != 1)}, {warnings} warning{'s' * (warnings != 1)}"
           + (f", {asks} question{'s' * (asks != 1)} for the owner" if asks else ""))

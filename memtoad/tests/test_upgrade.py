@@ -484,6 +484,38 @@ class AssistantRules3x(UpgradeCase):
                 self.assertNotIn("my_notes", line)
                 self.assertNotIn("settings.local", line)
 
+    def exclude(self):
+        path = os.path.join(self.top, ".git", "info", "exclude")
+        return self.read(".git/info/exclude") if os.path.isfile(path) else ""
+
+    def test_a_hidden_project_gets_the_rules_in_exclude_and_none_in_gitignore(self):
+        with open(os.path.join(self.top, ".git", "info", "exclude"), "a") as fh:
+            fh.write("diary/\nCLAUDE.md\n.claude/\n")
+        self.write("tracked.txt", "x\n")
+        self.install(gitignore=None)
+        plan = self.survey()
+        self.assertIn("hidden from git here", upgrade.describe(plan))
+        code, out = self.cli("--yes", "--backup", self.backup)
+        self.assertEqual(code, 0, out)
+        self.assertFalse(self.exists(".gitignore"))  # nothing in git says memtoad is here
+        self.assertTrue(self.exclude().endswith("\n# Memtoad: AI assistant files\nCLAUDE.local.md\n.aider.chat.history.md\n"
+                                                ".aider.input.history\n.specstory/\n.playwright-mcp/\n"), self.exclude())
+        self.assertNotIn(".git/", "".join(l for l in out.split("\n") if "git add" in l))  # never staged
+        self.assertIn("  - .git/info/exclude — AI assistant files", out)
+        self.assertEqual(git(self.top, "status", "--porcelain"), "")
+        report = check.run(self.diary)
+        self.assertEqual((report.diary.mode, report.diary.hidden, report.errors), ("private", True, []))
+        self.assertEqual(self.survey().state, "nothing")
+
+    def test_the_owners_work_under_claude_is_not_the_upgrades(self):
+        self.install(gitignore="# Memtoad\ndiary/session_context.md\n")
+        self.upgrade()
+        self.write(".claude/agents/reviewer.md", "mine\n")
+        self.commit()
+        self.write(".claude/agents/reviewer.md", "mine, edited\n")
+        plan = self.survey()
+        self.assertEqual((plan.state, plan.uncommitted), ("nothing", []))
+
     def test_shared_gets_no_rules(self):
         self.install()
         self.upgrade()

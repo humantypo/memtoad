@@ -126,7 +126,7 @@ The diary is permanently three files. Files grow without bound; old content is n
 
 # Index of the other entries in force
 
-- [Each AI assistant file gets one answer in .gitignore, asked by committer, bootstrap and upgrade; the diary is staged by name](records/decisions/assistant-files-answered-once.md)
+- [Each AI assistant file gets one answer in .gitignore, or in .git/info/exclude in a Private project that keeps memtoad hidden from git; the diary is staged by name](records/decisions/assistant-files-answered-once-except-hidden-private.md)
 - [Without a store, a migrated entry's id is its heading's leading slug, even when text follows the date](records/decisions/migrate-ids-from-the-leading-slug.md)
 - [3.0.0 was released after the first real cut-over, before weeks of pilot use](records/decisions/release-3-0-after-the-first-cut-over.md)
 
@@ -134,6 +134,7 @@ The diary is permanently three files. Files grow without bound; old content is n
 
 Superseded or retired: history and what did not work, never current rules.
 
+- Each AI assistant file gets one answer in .gitignore, asked by committer, bootstrap and upgrade; the diary is staged by name — superseded by [assistant-files-answered-once-except-hidden-private](records/decisions/assistant-files-answered-once-except-hidden-private.md)
 - committer-diary-prep-only — superseded by [committer-makes-the-commit](records/decisions/committer-makes-the-commit.md)
 - tidy-consolidates-not-archives — superseded by [tidy-curates-with-evidence](records/decisions/tidy-curates-with-evidence.md)
 - pre-commit-workflow-in-claude-md — superseded by [committer-diary-prep-only](records/decisions/committer-diary-prep-only.md)
