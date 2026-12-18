@@ -7,7 +7,7 @@ Persistent, readable project memory for Claude Code. Decisions, lessons, goals a
 > - **An override can't disappear.** When a rule may no longer hold and nobody has settled it, it becomes an open row in the **override queue**. Every open row is shown first at every `/startup`, until you settle or dismiss it.
 > - **Local scope.** In Hybrid and Private modes, what stays on this machine is decided by git's ignore rules, and a check makes sure nothing local reaches a tracked file.
 > - **One small tool, standard library only.** `memtoad` checks, renders, packs and upgrades. It needs Python 3.9 or later; macOS's own `python3` is enough.
-> - **Upgrading from 1.x or 2.0?** Run [`/upgrade`](#upgrading-from-1x-or-20). It says what it will do, then leaves a clean 3.0 install.
+> - **Upgrading from 1.x or 2.0?** Run [`/upgrade`](#from-1x-or-20). It says what it will do, then leaves a clean 3.0 install.
 >
 > **3.1:** `/committer` now makes the commit: capture if needed, then check, render, stage and commit. In a project set up with 3.0, run `/upgrade` once to bring the Project Memory section of `CLAUDE.md` up to date.
 >
@@ -52,7 +52,7 @@ Memtoad is a Claude Code plugin, distributed via its own marketplace manifest (`
 
 The skills run the `memtoad` tool straight from the plugin (`python3 -I <plugin>/memtoad/run.py`), so nothing is installed per project. They need `python3` 3.9 or later, and git.
 
-To update an installed plugin: `claude plugin marketplace update memtoad`, then `claude plugin update memtoad@memtoad`, then restart Claude Code. Installed plugins are pinned copies, so a new version doesn't reach them on its own. The plugin applies to every project on the machine: after updating to 3.0, the skills stop in any project that still has a 1.x or 2.0 diary until you run `/upgrade` there. After updating to 3.2, run `/upgrade` once in each project too: in Hybrid and Private it adds the `.gitignore` rules for AI assistant files that may hold a conversation, and in every mode it runs a one-time privacy audit of the assistant files the project holds (see [Tracking modes](#tracking-modes)).
+To update an installed plugin: `claude plugin marketplace update memtoad`, then `claude plugin update memtoad@memtoad`, then restart Claude Code. Installed plugins are pinned copies, so a new version doesn't reach them on its own. The plugin applies to every project on the machine: after updating, run `/upgrade` once in each project, as in [Upgrading a project](#upgrading-a-project).
 
 ### Set up a new project
 
@@ -64,22 +64,34 @@ Open Claude Code in the project directory and run:
 
 It asks which tracking mode you want and writes the `.gitignore` rule first, then creates `diary/` and a first `state.md`, and checks the mode with git. It reads the project's docs and git log, and asks you about purpose and objectives, current state, decisions and lessons, one question at a time, writing only what you approve. In Hybrid and Private it also ignores the AI assistant files that may hold a conversation, and it asks once about any other assistant file the project already holds. It finishes by adding a Project Memory section to `CLAUDE.md`. Commit `.gitignore` together with `diary/` in the first commit.
 
-### Upgrading from 1.x or 2.0
+### Upgrading a project
+
+After updating the plugin (above), restart Claude Code and run **`/upgrade`** once in each project. It always shows what it will do first, and changes nothing until you agree. Run it again any time: it says what, if anything, is left.
+
+#### From 3.x
+
+In a project already on 3.0 or later, `/upgrade`:
+
+- brings the Project Memory section of `CLAUDE.md` up to date when a later version reworded it. A section you've edited by hand is left for you;
+- in Hybrid and Private, adds the `.gitignore` rules for AI assistant files that may hold a conversation (from 3.2). It leaves out a file git tracks, one you chose to keep, and one a rule of yours already covers;
+- runs the privacy audit: it asks once about each assistant file or directory the project holds that no rule in `.gitignore` answers, and writes your answer, ignore or keep (see [Tracking modes](#tracking-modes)). It runs even when there is nothing else to do;
+- commits what changed, through `/committer`.
+
+#### From 1.x or 2.0
 
 The 3.0 skills read records only. In a project with a 1.x or 2.0 diary they say so and stop, so upgrade first:
 
-1. Update the plugin (above).
-2. In the project, run **`/upgrade`**. It runs `memtoad upgrade`, which changes nothing at first: it migrates the diary into a scratch directory, checks the result twice (its own check, and an independent comparison that shares no code with it), and lists what it will create, delete and edit, what it leaves for you, and anything that stops it.
-3. Deal with anything that stops it:
+1. In the project, run **`/upgrade`**. It runs `memtoad upgrade`, which changes nothing at first: it migrates the diary into a scratch directory, checks the result twice (its own check, and an independent comparison that shares no code with it), and lists what it will create, delete and edit, what it leaves for you, and anything that stops it.
+2. Deal with anything that stops it:
    - **Uncommitted changes** to a file it will replace: commit them, so git keeps the originals.
    - **Enhanced memory** (a 2.0 store in `diary/memstore/`): the full text of compacted entries is only in the store. The skill runs `check-pointers` and `export` with the memstore command named in `CLAUDE.md`, once you agree, and passes the export to the upgrade. That is memstore's last job.
    - **Store rows that aren't diary entries** (from a project's own memstore source): 3.0 doesn't migrate them. The store is deleted only if you say so (`--drop-store`); git history, the export and the backup still hold them.
    - **A migration error** (a duplicate slug, an entry without one, a malformed label): fix it in the 2.0 diary, with your approval line by line.
-4. Agree, and it does it. Every file it changes or deletes is first copied to a backup outside the project (`~/.memtoad/backups/<project>-<time>/`, with the migration report). It writes the records, checks them again in place, deletes the 2.0 diary files and store and what 1.x left behind (the installer's skill copies, `MEMTOAD_INIT.md`, the old hook's `historian_state.json`), updates `.gitignore`, the Project Memory section of `CLAUDE.md` and `.gitattributes`, renders the views and runs `memtoad check`. If anything fails, every byte goes back.
-5. **A privacy audit.** In Hybrid and Private it has added the `.gitignore` rules for AI assistant files that may hold a conversation. Then it asks, once, about each assistant file or directory the project holds that no rule answers (see [Tracking modes](#tracking-modes)), and writes your answer to `.gitignore`.
-6. Everything it changed goes in **one commit**: it offers to make it then, staging exactly what it changed and committing through `/committer`. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
+3. Agree, and it does it. Every file it changes or deletes is first copied to a backup outside the project (`~/.memtoad/backups/<project>-<time>/`, with the migration report). It writes the records, checks them again in place, deletes the 2.0 diary files and store and what 1.x left behind (the installer's skill copies, `MEMTOAD_INIT.md`, the old hook's `historian_state.json`), updates `.gitignore`, the Project Memory section of `CLAUDE.md` and `.gitattributes`, renders the views and runs `memtoad check`. If anything fails, every byte goes back.
+4. **The privacy audit,** as for 3.x. In Hybrid and Private, step 3 has already added the `.gitignore` rules for AI assistant files that may hold a conversation; then it asks once about each assistant file the project holds that no rule answers.
+5. Everything it changed goes in **one commit**: it offers to make it then, staging exactly what it changed and committing through `/committer`. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
 
-Run `/upgrade` again any time. In a 3.0 project it brings the Project Memory section of `CLAUDE.md` up to date when a later version changed it, adds the assistant-file rules a project set up before 3.2 lacks, and runs the privacy audit. Otherwise it says there is nothing to do, or what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
+Run again, it says what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
 
 What changes in how you work:
 - **`/tidy` is gone.** Its job is now capture at session end plus the override queue at startup.
@@ -206,7 +218,7 @@ Run once in a new project. It sets up 3.0 records, and changes nothing in a proj
 
 ### `upgrade` — moves an install to the current version
 
-Runs `memtoad upgrade` as described in [Upgrading from 1.x or 2.0](#upgrading-from-1x-or-20): the plan first, the store export if there is one, your go-ahead, then the upgrade, the privacy audit and the one commit it needs. In a project already on 3.x it brings the Project Memory section and the assistant-file rules up to date, and runs the privacy audit even when there is nothing else to do.
+Runs `memtoad upgrade` as described in [Upgrading a project](#upgrading-a-project): the plan first, the store export if there is one, your go-ahead, then the upgrade, the privacy audit and the one commit it needs. In a project already on 3.x it brings the Project Memory section and the assistant-file rules up to date, and runs the privacy audit even when there is nothing else to do.
 
 **File**: `skills/upgrade/SKILL.md`. **When**: once per project, after updating the plugin.
 
