@@ -6,7 +6,7 @@ Generated from `diary/records/`; edit the records.
 
 ## committer-makes-the-commit (December 13, 2026)
 
-`/committer` is the diary capture followed by the commit. It runs `session-historian` inline when this session's work hasn't been captured (running `/committer` is the request for it), then `memtoad check` and `memtoad render`, stages `diary/`, stages the work (what is already staged, or the files the user names when asked; never `git add -A`), writes the message and runs `git commit`. It doesn't push. Run by a project's own committer skill as its diary step, it stops after staging `diary/` and hands back, so that skill's review and audits still come before its commit. The plugin-shipped hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) stays as it is: it denies any `git commit` made while a diary change git tracks is unstaged, so a commit made outside `/committer` can't leave the diary behind. The Project Memory section bootstrap and upgrade write into `CLAUDE.md` says to run `/committer` to commit (`memtoad:version:5`, from 3.1.0); `/upgrade` in a 3.0 project replaces 3.0's version 4, which said "before a commit".
+`/committer` is the diary capture followed by the commit. It runs `session-historian` inline when this session's work hasn't been captured (running `/committer` is the request for it), then `memtoad check` and `memtoad render`, stages the diary by name with the `git add` line `check` prints (`records/` and the views, never all of `diary/`, from 3.2.0), stages the work (what is already staged, or the files the user names when asked; never `git add -A`), writes the message and runs `git commit`. It doesn't push. Run by a project's own committer skill as its diary step, it stops after staging the diary and hands back, so that skill's review and audits still come before its commit. The plugin-shipped hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) stays the backstop: it denies any `git commit` made while a change to `records/` or a view is unstaged, so a commit made outside `/committer` can't leave the diary behind. The Project Memory section bootstrap and upgrade write into `CLAUDE.md` says to run `/committer` to commit (`memtoad:version:5`, from 3.1.0); `/upgrade` in a 3.0 project replaces 3.0's version 4, which said "before a commit".
 
 **Why**: from 1.2.0 through 3.0.0 the skill said "Does not create the commit" and its command said "Do not commit", so `/committer` never made a commit, though the owner meant it to. The hook's rule, don't commit while diary changes are unstaged, was read as don't commit.
 
@@ -126,6 +126,7 @@ The diary is permanently three files. Files grow without bound; old content is n
 
 # Index of the other entries in force
 
+- [Each AI assistant file gets one answer in .gitignore, asked by committer, bootstrap and upgrade; the diary is staged by name](records/decisions/assistant-files-answered-once.md)
 - [Without a store, a migrated entry's id is its heading's leading slug, even when text follows the date](records/decisions/migrate-ids-from-the-leading-slug.md)
 - [3.0.0 was released after the first real cut-over, before weeks of pilot use](records/decisions/release-3-0-after-the-first-cut-over.md)
 

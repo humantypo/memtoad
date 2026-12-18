@@ -11,6 +11,43 @@ HYBRID_LOCAL_FILES = (model.STATE_FILE, "misses.md", "session_context.md")
 HYBRID_TRACKED_DIRS = ("decisions", "lessons", "goals")
 LOCAL_2_0_FILE = "session_context.md"  # the one 2.0 file Hybrid ignored
 
+# The views render writes beside the roots, by mode. With records/ they are all git tracks of the diary, so they are
+# what the committer stages, by name: anything else in diary/ stays out of the commit.
+TRACKED_VIEWS = {"shared": ("architectural_decisions.md", "lessons_learned.md", "session_context.md"),
+                 "hybrid": ("architectural_decisions.md", "lessons_learned.md")}
+
+# Files an AI assistant or its tools write into the project that hold a conversation, this machine's own settings or
+# what it saw. In Hybrid and Private none is committed unless the owner said so. Bootstrap ignores them all
+# (skills/bootstrap/SKILL.md lists the same entries; a test keeps the two equal).
+ASSISTANT_LOCAL = {
+    ".claude/settings.local.json": "Claude Code's settings for this machine",
+    "CLAUDE.local.md": "Claude Code's instructions for this machine",
+    ".aider.chat.history.md": "aider's chat history",
+    ".aider.input.history": "aider's prompt history",
+    ".specstory/": "SpecStory's saved conversations",
+    ".playwright-mcp/": "a browser tool's screenshots and page logs",
+}
+
+# Where assistants keep their configuration. Some teams share it on purpose, others keep it local, and it can hold
+# more than configuration. Nothing here is an error: the owner is asked once. Instruction files at the root
+# (CLAUDE.md, AGENTS.md) aren't asked about: in Hybrid, CLAUDE.md holds the Project Memory section and is shared.
+ASSISTANT_CHOICE = {
+    ".claude/": "Claude Code's project directory",
+    ".cursor/": "Cursor's project directory",
+    ".cursorrules": "Cursor's instructions",
+    ".gemini/": "Gemini CLI's project directory",
+    ".grok/": "Grok CLI's project directory",
+    ".codex/": "Codex's project directory",
+    ".windsurf/": "Windsurf's project directory",
+    ".continue/": "Continue's project directory",
+    ".clinerules": "Cline's instructions",
+    ".roo/": "Roo Code's project directory",
+    ".kiro/": "Kiro's project directory",
+    ".amazonq/": "Amazon Q's project directory",
+    ".junie/": "Junie's project directory",
+    ".mcp.json": "MCP server settings, which can hold tokens",
+}
+
 
 def _files(root_path: str) -> list:
     found = []
@@ -19,8 +56,12 @@ def _files(root_path: str) -> list:
     return sorted(found)
 
 
-def check_git(diary: layout.Diary) -> str:
+def check_git(diary: layout.Diary, project: bool = False) -> str:
     """Set the mode from git's ignore rules and check what git really tracks. Returns a note saying what was verified.
+
+    With `project`, also look around the diary, at what the next commit could pick up: files in diary/ that aren't the
+    diary's, and an assistant's conversations and machine settings. Only the `check` command asks for this, because it
+    is about commits: render, the queue and upgrade aren't held up by a stray file.
 
     The directories alone can't give the mode: a fresh clone of a Hybrid project has no local/, because local/ is
     never committed, and would look Shared.
@@ -29,14 +70,14 @@ def check_git(diary: layout.Diary) -> str:
         top = gitscope.toplevel(diary.path) if os.path.isdir(diary.path) else ""
         if not top:
             return "scope not verified: not in a git repository"
-        _check_git(diary, top)
+        _check_git(diary, top, project)
     except gitscope.GitError as exc:
         diary.error(diary.path, f"scope can't be verified: {exc}")
         return "scope NOT verified: git failed"
     return "scope verified with git"
 
 
-def _check_git(diary: layout.Diary, top: str) -> None:
+def _check_git(diary: layout.Diary, top: str, project: bool) -> None:
     records, local = (os.path.join(diary.path, n) for n in ("records", "local"))
     rec_probe, loc_probe = (gitscope.relative(os.path.join(p, "memtoad-probe"), top) for p in (records, local))
     rules = gitscope.ignored([rec_probe, loc_probe], top, use_index=False)
@@ -78,6 +119,81 @@ def _check_git(diary: layout.Diary, top: str) -> None:
         for rel in sorted(gitscope.ignored(files, top)):
             diary.error(files[rel], "git ignores this file, so it would never be committed "
                                     f"(rule at {gitscope.rule_source(rel, top)})")
+    if project and diary.mode in TRACKED_VIEWS:
+        _check_strays(diary, top)
+    if project and diary.mode in ("shared", "hybrid", "private"):
+        _check_assistant_files(diary, top)
+
+
+def _check_strays(diary: layout.Diary, top: str) -> None:
+    """Set what to stage, and report anything else in diary/ that git would track: it isn't part of the diary, and a
+    note left there could hold anything."""
+    known = [os.path.join(diary.path, "records")] + [os.path.join(diary.path, n) for n in TRACKED_VIEWS[diary.mode]]
+    diary.stage = [p for p in known if os.path.exists(p) or gitscope.tracked(gitscope.relative(p, top), top)]
+    roots = {os.path.join(diary.path, name) for name, _scope in layout.ROOTS}
+    strays = {}
+    for dirpath, dirs, names in os.walk(diary.path):
+        dirs[:] = sorted(d for d in dirs if os.path.join(dirpath, d) not in roots)
+        for name in names:
+            path = os.path.join(dirpath, name)
+            if name != ".DS_Store" and path not in known:
+                strays[gitscope.relative(path, top)] = path
+    ignored = gitscope.ignored(strays, top)  # a file git tracks is never ignored
+    diary_rel = gitscope.relative(diary.path, top)
+    in_index, in_head = set(gitscope.tracked(diary_rel, top)), set(gitscope.committed(diary_rel, top))
+    for rel in sorted(set(strays) - ignored):
+        if rel in in_index and rel not in in_head:
+            diary.error(strays[rel], "not a diary file, and it is staged: unstage it with `git rm --cached`, "
+                                     "then move it out of the diary or add it to .gitignore")
+        elif rel in in_index:
+            diary.warning(strays[rel], "not a diary file, and git tracks it; if it holds anything private, move it out "
+                                       "and remove it with `git rm --cached`")
+        else:
+            diary.error(strays[rel], "not a diary file, and git would track it: move it out of the diary, or add it "
+                                     "to .gitignore")
+
+
+def travels(rule_file: str) -> bool:
+    """A rule in one of the repository's .gitignore files, which every clone has. One in .git/info/exclude or a global
+    file (Claude Code writes `**/.claude/settings.local.json` into ~/.config/git/ignore) protects this machine only."""
+    return bool(rule_file) and not os.path.isabs(rule_file) and not rule_file.startswith(".git/")
+
+
+def _check_assistant_files(diary: layout.Diary, top: str) -> None:
+    """Every assistant file the project holds gets an answer, once: a rule in the repository's .gitignore that ignores
+    it, or a negated one (`!entry`) that keeps it in git. Until then it is a question for the owner (diary.asks). In
+    Hybrid and Private that covers ASSISTANT_CHOICE too, and a conversation git tracks is an error. In Shared only the
+    files that may hold a conversation are asked about, as possible privacy leaks, and nothing is an error."""
+    project = os.path.dirname(os.path.abspath(diary.path))
+    keeps_local = diary.mode in ("hybrid", "private")
+    entries = [(e, w, True) for e, w in ASSISTANT_LOCAL.items()]
+    if keeps_local:
+        entries += [(e, w, False) for e, w in ASSISTANT_CHOICE.items()]
+    for entry, what, local in entries:
+        path = os.path.join(project, entry.rstrip("/"))
+        rel = gitscope.relative(path, top)
+        in_index = set(gitscope.tracked(rel, top))
+        on_disk = _files(path) if os.path.isdir(path) else [path] if os.path.isfile(path) else []
+        if not in_index and not on_disk:
+            continue
+        rule = gitscope.matching_rule(rel, top)
+        rule = rule if rule is not None and travels(rule[0]) else None
+        kept = rule is not None and rule[1].startswith("!")
+
+        def ignored_inside():  # by a rule such as `.gemini/*`; one subprocess per file, so only when needed
+            names = [gitscope.relative(p, top) for p in on_disk]
+            return not in_index and set(names) <= gitscope.ignored(names, top, use_index=False) and all(
+                travels(gitscope.rule_source(n, top).rsplit(":", 1)[0]) for n in names)
+
+        if keeps_local and local and not kept:
+            for found in sorted(in_index):
+                diary.error(os.path.join(top, found), f"holds {what}, and git tracks it; remove it with "
+                                                      f"`git rm --cached` and add {entry} to .gitignore")
+            for found in sorted(set(gitscope.committed(rel, top)) - in_index):
+                diary.warning(os.path.join(top, found), f"holds {what} and is still in the last commit; commit its "
+                                                        "removal. Earlier commits keep it")
+        if rule is None and not ignored_inside():
+            diary.asks.append((entry, what, bool(in_index), local))
 
 
 def _warn_if_not_shared(diary, what, probe, rel, top):

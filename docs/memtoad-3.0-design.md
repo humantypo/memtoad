@@ -519,6 +519,23 @@ built to the requirements §5.2 records for local scope.
     removes it isn't blocked;
   - every file of the local set ignored;
   - no untracked file under `records/` ignored, because it would never be committed.
+- **What a commit could pick up beside the diary** (added after the freeze, at the owner's request: notes left in
+  `diary/` and assistant conversations had to be kept out by hand). Only the `check` command looks, so render, the
+  queue and upgrade aren't held up:
+  - in Shared and Hybrid, a file in `diary/` outside `records/`, `local/` and the mode's views is an error while git
+    would track it, and a warning once git does. `check` prints the `git add -A` line naming `records/` and the views,
+    and the committer stages that, never all of `diary/`; the hook looks at the same paths;
+  - every assistant file the project holds needs an answer in the repository's `.gitignore`, given once: the entry,
+    or `!entry` to keep it in git. A rule in `.git/info/exclude` or a global file protects one machine and doesn't
+    count. Until a rule answers it, `check` prints an `ask:` line, and the committer, bootstrap and upgrade ask the
+    owner, so the answer is durable and travels with clones; nothing is asked again. The files that may hold a
+    conversation, this machine's settings or what a browser tool saw (`ASSISTANT_LOCAL` in `scope.py`) are asked about
+    in every mode, as possible privacy leaks. In Hybrid and Private bootstrap ignores them, upgrade adds the rules a
+    project lacks (from the file's text, leaving out an entry git tracks or one kept with `!entry`, which the question
+    covers), and one git tracks without a `!` rule is an error (only in the last commit: a warning). Assistant
+    directories a team may share (`ASSISTANT_CHOICE`) are asked about in Hybrid and Private only: a Shared project may
+    track them on purpose. Root instruction files aren't asked about: they carry direction, and in Hybrid `CLAUDE.md`
+    holds the Project Memory section.
 - **A question git can't answer is an error,** never "tracked". This holds for `check` and `migrate`.
 - **A scratch tree is checked without git** (`check --no-git`), because the surrounding repository's rules say nothing
   about it. The output always says whether scope was verified.

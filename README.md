@@ -10,6 +10,8 @@ Persistent, readable project memory for Claude Code. Decisions, lessons, goals a
 > - **Upgrading from 1.x or 2.0?** Run [`/upgrade`](#upgrading-from-1x-or-20). It says what it will do, then leaves a clean 3.0 install.
 >
 > **3.1:** `/committer` now makes the commit: capture if needed, then check, render, stage and commit. In a project set up with 3.0, run `/upgrade` once to bring the Project Memory section of `CLAUDE.md` up to date.
+>
+> **3.2: no conversation in git.** `/committer` stages the diary by name, so a notes file left in `diary/` stays out of the commit, and `check` reports it. Every AI assistant file a project holds gets an answer in `.gitignore`, once: `check` asks about each one no rule covers, in Shared only those that may hold a conversation, and `/committer` writes your answer, ignore or keep. In Hybrid and Private, bootstrap ignores the files that hold conversations and machine settings from the start, and `/upgrade` adds those rules to a project set up earlier and runs the same questions as a one-time audit. See [Tracking modes](#tracking-modes).
 
 ---
 
@@ -74,9 +76,10 @@ The 3.0 skills read records only. In a project with a 1.x or 2.0 diary they say 
    - **Store rows that aren't diary entries** (from a project's own memstore source): 3.0 doesn't migrate them. The store is deleted only if you say so (`--drop-store`); git history, the export and the backup still hold them.
    - **A migration error** (a duplicate slug, an entry without one, a malformed label): fix it in the 2.0 diary, with your approval line by line.
 4. Agree, and it does it. Every file it changes or deletes is first copied to a backup outside the project (`~/.memtoad/backups/<project>-<time>/`, with the migration report). It writes the records, checks them again in place, deletes the 2.0 diary files and store and what 1.x left behind (the installer's skill copies, `MEMTOAD_INIT.md`, the old hook's `historian_state.json`), updates `.gitignore`, the Project Memory section of `CLAUDE.md` and `.gitattributes`, renders the views and runs `memtoad check`. If anything fails, every byte goes back.
-5. Everything it changed goes in **one commit**: it offers to make it then, staging exactly what it changed and committing through `/committer`. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
+5. **A privacy audit.** In Hybrid and Private it has added the `.gitignore` rules for AI assistant files that may hold a conversation. Then it asks, once, about each assistant file or directory the project holds that no rule answers (see [Tracking modes](#tracking-modes)), and writes your answer to `.gitignore`.
+6. Everything it changed goes in **one commit**: it offers to make it then, staging exactly what it changed and committing through `/committer`. In Hybrid and Private, a clone made before the new `.gitignore` is committed would track what this machine keeps local.
 
-Run `/upgrade` again any time. In a 3.0 project it brings the Project Memory section of `CLAUDE.md` up to date when a later version changed it. Otherwise it says there is nothing to do, or what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
+Run `/upgrade` again any time. In a 3.0 project it brings the Project Memory section of `CLAUDE.md` up to date when a later version changed it, adds the assistant-file rules a project set up before 3.2 lacks, and runs the privacy audit. Otherwise it says there is nothing to do, or what is left for you (an old skill copy you edited, a `CLAUDE.md` section you rewrote, files that still call memstore) or not yet committed.
 
 What changes in how you work:
 - **`/tidy` is gone.** Its job is now capture at session end plus the override queue at startup.
@@ -143,6 +146,13 @@ A manifest records what was rendered. A view someone edited by hand is never ove
 
 The mode comes from git's ignore rules, not a setting, so a fresh clone gets it right. Tracked views read only tracked records, a tracked queue row never quotes local text, and in Hybrid and Private `check` warns while the `.gitignore` rule isn't staged.
 
+`check` also looks at what a commit could pick up beside the diary, and prints the `git add` line that stages the diary by name:
+
+- **A file in `diary/` that isn't the diary's** (a notes file, say) is an error while git would track it, and a warning once git does. Move it out of `diary/`, or ignore it. In Private git ignores all of `diary/`.
+- **Every AI assistant file the project holds gets an answer in `.gitignore`, once.** Some hold a whole conversation, this machine's settings or what a browser tool saw: `.claude/settings.local.json`, `CLAUDE.local.md`, aider's `.aider.chat.history.md` and `.aider.input.history`, SpecStory's `.specstory/` and `.playwright-mcp/`. In Hybrid and Private, bootstrap and `/upgrade` ignore these. Others are assistant directories and settings a team may share on purpose: `.claude/`, `.cursor/`, `.gemini/`, `.grok/`, `.codex/`, `.windsurf/`, `.continue/`, `.roo/`, `.kiro/`, `.amazonq/`, `.junie/`, `.cursorrules`, `.clinerules` and `.mcp.json`. For each one the project holds that no rule in the repository's `.gitignore` answers, `check` prints an `ask:` line: in Hybrid and Private for all of them, in Shared only for those that may hold a conversation, as a possible privacy leak. `/committer`, bootstrap and `/upgrade` ask you: **ignore it**, which adds the entry to `.gitignore` (and untracks it if git tracks it), or **keep it in git**, which adds `!entry`. Either way the answer is written once and not asked again; a rule only in `.git/info/exclude` or a global ignore file protects one machine, so it doesn't count. In Hybrid and Private, a conversation file git tracks without a `!` rule is an error; one only in the last commit is a warning. Earlier commits keep whatever they held; only rewriting history removes it. Instruction files at the root (`CLAUDE.md`, `AGENTS.md`) aren't asked about: they carry the project's direction, and in Hybrid `CLAUDE.md` holds the Project Memory section.
+
+Only the `check` command looks at these. `render`, the queue and `upgrade` aren't held up by them.
+
 ### The override queue
 
 `queue.json` (one per scope) holds one row per finding that a rule may no longer hold as written: which record (`subject`), what overrides it (`by`), the `evidence` quoted from a record or in the owner's own words, and who found it (`capture`, `owner`, `review`, `migration`, ...).
@@ -187,7 +197,7 @@ Standard library only, Python 3.9+. The skills run it as `python3 -I <plugin>/me
 Run once in a new project. It sets up 3.0 records, and changes nothing in a project with a 1.x or 2.0 diary (that is `/upgrade`).
 
 1. **Asks which files git tracks** (Shared, Hybrid or Private) and writes the `.gitignore` rule before creating anything.
-2. **Writes a first `state.md`** and checks with git that the mode is the one you chose.
+2. **Writes a first `state.md`** and checks with git that the mode is the one you chose. In Hybrid and Private it also ignores the AI assistant files that may hold a conversation, and it asks once about any other assistant file the project holds.
 3. **Inspects** the docs, manifest and git log, then **asks**, one question at a time, about purpose and objectives, state, decisions and lessons. It writes only what you approve, and asks which decisions and lessons are principles.
 4. **Writes the records and renders the views.**
 5. **Points other memory at the diary:** the Project Memory section in `CLAUDE.md` (and `AGENTS.md`, if there is one) says the diary wins where other memory disagrees; and, only if you agree, one entry in Claude's auto-memory.
@@ -196,13 +206,13 @@ Run once in a new project. It sets up 3.0 records, and changes nothing in a proj
 
 ### `upgrade` — moves a 1.x or 2.0 install to 3.0
 
-Runs `memtoad upgrade` as described in [Upgrading from 1.x or 2.0](#upgrading-from-1x-or-20): the plan first, the store export if there is one, your go-ahead, then the upgrade and the one commit it needs.
+Runs `memtoad upgrade` as described in [Upgrading from 1.x or 2.0](#upgrading-from-1x-or-20): the plan first, the store export if there is one, your go-ahead, then the upgrade, the privacy audit and the one commit it needs.
 
 **File**: `skills/upgrade/SKILL.md`. **When**: once per project, after updating the plugin.
 
 ### `startup` — loads the diary at session start
 
-Runs inline: `memtoad check`, then `memtoad queue list`, which shows **every open row** first, with its actions, then status proposals and anything due for another look. Then it reads the three views and gives a concise briefing: current state, objectives, open questions, and the rules that bear on what you're about to do. A rule with an open row is treated as in doubt. It offers to work the open rows one at a time; you decide each.
+Runs inline: `memtoad check` (it offers to answer any one-time `.gitignore` question about AI assistant files, or leaves them for `/committer`), then `memtoad queue list`, which shows **every open row** first, with its actions, then status proposals and anything due for another look. Then it reads the three views and gives a concise briefing: current state, objectives, open questions, and the rules that bear on what you're about to do. A rule with an open row is treated as in doubt. It offers to work the open rows one at a time; you decide each.
 
 **File**: `skills/startup/SKILL.md`. **When**: at the start of any non-trivial session.
 
@@ -222,7 +232,7 @@ It never writes per-file change lists, "Status: COMPLETE" announcements, verific
 
 ### `committer` — commits the work with its diary
 
-Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check` and `memtoad render`, and `git add diary/`; an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push. A project with its own committer skill can still hand its diary step to this one: run that way, it stops after staging `diary/`, and the project's skill reviews and commits. An older `CLAUDE.md` line saying `/committer` doesn't commit gets pointed out, with one question.
+Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check` and `memtoad render`, and it stages the diary by name with the `git add` line `check` prints (`records/` and the views, never all of `diary/`); an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push. A project with its own committer skill can still hand its diary step to this one: run that way, it stops after staging the diary, and the project's skill reviews and commits. An older `CLAUDE.md` line saying `/committer` doesn't commit gets pointed out, with one question.
 
 **File**: `skills/committer/SKILL.md`. **When**: to commit, after tests pass.
 

@@ -22,7 +22,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 
-from memtoad import check, fmt, gitscope, layout, migrate, render
+from memtoad import check, fmt, gitscope, layout, migrate, render, scope
 
 V2_STEMS = ("architectural_decisions", "lessons_learned", "session_context")
 INIT_FILE = "MEMTOAD_INIT.md"
@@ -217,7 +217,46 @@ def _store_users(project, deleted) -> list:
     return found
 
 
-def new_gitignore(text: str, mode: str) -> str:
+ASSISTANT_HEADING = "# Memtoad: AI assistant files"
+
+
+def _answered_already(path: str, top: str) -> bool:
+    """Whether upgrade should leave an always-local entry's rule out: git tracks it, so check's question (which says it
+    would be untracked) decides; or a rule in the repository's .gitignore already ignores it, such as `.aider*`. A rule
+    in a global file doesn't count: it protects this machine only."""
+    rel = gitscope.relative(path.rstrip("/"), top)
+    if gitscope.tracked(rel, top):
+        return True
+    probe = rel + "/memtoad-probe" if path.endswith("/") else rel  # a `dir/` rule matches what is under it
+    return probe in gitscope.ignored([probe], top, use_index=False) and scope.travels(
+        gitscope.rule_source(probe, top).rsplit(":", 1)[0])
+
+
+def missing_assistant_rules(text: str, mode: str, skip=()) -> list:
+    """The always-local entries (scope.ASSISTANT_LOCAL, as bootstrap writes them) that a Hybrid or Private .gitignore
+    lacks. `entry` and `!entry` (the owner's keep answer) are read from the file's text; `skip` is what git says is
+    answered already (_answered_already)."""
+    if mode not in ("hybrid", "private"):
+        return []
+    lines = {line.strip() for line in text.split("\n")}
+    return [e for e in scope.ASSISTANT_LOCAL if e not in lines and "!" + e not in lines and e not in skip]
+
+
+def _add_assistant_rules(out: list, missing: list) -> list:
+    if ASSISTANT_HEADING in out:
+        at = out.index(ASSISTANT_HEADING) + 1
+        while at < len(out) and out[at].strip():
+            at += 1
+        return out[:at] + missing + out[at:]
+    while out and out[-1] == "":
+        out.pop()
+    return out + ([""] if out else []) + [ASSISTANT_HEADING, *missing, ""]
+
+
+def new_gitignore(text: str, mode: str, skip=(), assistant=True) -> str:
+    """The .gitignore for `mode`: earlier versions' lines brought up to 3.0, and with `assistant`, the missing
+    always-local assistant rules."""
+    missing = missing_assistant_rules(text, mode, skip) if assistant else []
     out = []
     for line in text.split("\n"):
         bare = line.rstrip()
@@ -234,6 +273,8 @@ def new_gitignore(text: str, mode: str) -> str:
         while out and out[-1] == "":
             out.pop()
         out += (["", ] if out else []) + ["# Memtoad", "diary/local/", ""]
+    if missing:
+        out = _add_assistant_rules(out, missing)
     return "\n".join(out)
 
 
@@ -358,9 +399,11 @@ def _survey(plan, export, seeds, date, drop_store, work):
     if top:
         _require_committed(plan, top)
         if roots and not olds:
-            plan.uncommitted = _changed(top, [os.path.join(project, p) for p in ("diary", ".gitignore", "CLAUDE.md",
-                                                                                 ".gitattributes", ".claude")],
-                                        untracked=True)
+            # Only what upgrade writes: a stray file in diary/ or an assistant's file in .claude/ isn't the upgrade's,
+            # and the skill stages this list. A deleted 1.x copy under .claude/ is still found, because git tracked it.
+            files = _diary_paths(plan) + [os.path.join(project, p) for p in (".gitignore", "CLAUDE.md", ".gitattributes")]
+            plan.uncommitted = sorted(set(_changed(top, files, untracked=True))
+                                      | set(_changed(top, [os.path.join(project, ".claude")])))
 
 
 def _plan_migration(plan, export, seeds, date, drop_store, work):
@@ -452,10 +495,16 @@ def _plan_files(plan, mode, top):
         return
     gitignore = os.path.join(project, ".gitignore")
     text = _read(gitignore) if os.path.isfile(gitignore) else ""
-    new = new_gitignore(text, mode)
+    skip = [e for e in scope.ASSISTANT_LOCAL if top and _answered_already(os.path.join(project, e), top)]
+    new = new_gitignore(text, mode, skip)
     if new != text:
-        plan.edits.append((gitignore, "the Memtoad block, for 3.0" + (": diary/local/ stays on this machine"
-                                                                      if mode == "hybrid" else ""), new))
+        why = []
+        if new_gitignore(text, mode, assistant=False) != text:
+            why.append("the Memtoad block, for 3.0" + (": diary/local/ stays on this machine" if mode == "hybrid" else ""))
+        missing = missing_assistant_rules(text, mode, skip)
+        if missing:
+            why.append("AI assistant files that may hold a conversation stay on this machine: " + ", ".join(missing))
+        plan.edits.append((gitignore, "; ".join(why), new))
     claude = os.path.join(project, "CLAUDE.md")
     text = _read(claude) if os.path.isfile(claude) else ""
     new, problems = new_claude_md(text, mode)
@@ -486,16 +535,22 @@ def _changed(top, paths, untracked=False) -> list:
     return sorted({entry[3:] for entry in gitscope._split(res.stdout) if len(entry) > 3})
 
 
+def _diary_paths(plan) -> list:
+    """What git tracks of the diary in the plan's mode: records/ and the views (scope.TRACKED_VIEWS). Never all of
+    diary/, where a file that isn't the diary's would come along."""
+    return [os.path.join(plan.diary, "records")] + [os.path.join(plan.diary, v)
+                                                    for v in scope.TRACKED_VIEWS.get(plan.mode, ())]
+
+
 def stage_paths(plan) -> list:
     """What to `git add -A` for the upgrade's one commit: what git tracked and the upgrade changed, and what is new and
     not ignored. Ignored paths are left out, since git won't stage them."""
     top = gitscope.toplevel(plan.project)
     if not top:
         return []
-    candidates = [plan.diary] + [p for p, _ in plan.deletes if not p.startswith(plan.diary + os.sep)] + \
-        [p for p, _, _ in plan.edits]
+    candidates = _diary_paths(plan) + [p for p, _ in plan.deletes] + [p for p, _, _ in plan.edits]
     found = []
-    for path in candidates:
+    for path in dict.fromkeys(candidates):
         rel = gitscope.relative(path, top)
         if gitscope.tracked(path, top) or (os.path.exists(path) and rel not in gitscope.ignored([rel], top)):
             found.append(plan.rel(path))

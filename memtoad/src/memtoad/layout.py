@@ -75,6 +75,8 @@ class Diary:
     records: list = field(default_factory=list)
     queues: list = field(default_factory=list)
     problems: list = field(default_factory=list)
+    stage: list = field(default_factory=list)  # what git tracks of the diary, to stage by name (scope.py)
+    asks: list = field(default_factory=list)  # (entry, what, tracked, may hold a conversation): a question (scope.py)
 
     def error(self, path, message):
         self.problems.append(Problem("error", path, message))

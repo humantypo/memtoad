@@ -127,11 +127,12 @@ def canonical_queue(rows) -> str:
     return fmt.dumps(ordered) + "\n"
 
 
-def run(diary_path: str, use_git: bool = True) -> Report:
-    """`use_git=False` is for a scratch tree, which the surrounding repository's ignore rules say nothing about."""
+def run(diary_path: str, use_git: bool = True, project: bool = False) -> Report:
+    """`use_git=False` is for a scratch tree, which the surrounding repository's ignore rules say nothing about.
+    `project` adds the checks on what a commit could pick up around the diary (scope.check_git); `check` asks for it."""
     diary = layout.load(diary_path)
     report = Report(diary)
-    report.scope_note = scope.check_git(diary) if use_git else "scope not verified: git was not consulted"
+    report.scope_note = scope.check_git(diary, project) if use_git else "scope not verified: git was not consulted"
     scope.check_placement(diary)
     by_id = _check_ids(diary)
     scope.check_relations(diary, by_id)

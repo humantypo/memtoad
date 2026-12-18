@@ -70,8 +70,11 @@ fi
 if git check-ignore -q --no-index diary/memtoad-probe 2>/dev/null; then
   exit 0
 fi
+# What the committer stages, by name (TRACKED_VIEWS in memtoad/src/memtoad/scope.py):
+# a stray file elsewhere in diary/ is for `memtoad check` to report, not a diary change.
 if [[ -d diary/records || -d diary/local ]]; then
-  if left=$(git status --porcelain -- diary 2>/dev/null) && [[ -z "$left" ]]; then
+  if left=$(git status --porcelain -- diary/records diary/architectural_decisions.md \
+      diary/lessons_learned.md diary/session_context.md 2>/dev/null) && [[ -z "$left" ]]; then
     exit 0
   fi
 fi

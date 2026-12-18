@@ -22,14 +22,20 @@ def _rel(path: str) -> str:
 
 
 def cmd_check(args) -> int:
-    report = check.run(args.diary, use_git=not args.no_git)
+    report = check.run(args.diary, use_git=not args.no_git, project=True)
     print(f"memtoad check: {_rel(args.diary)} (mode: {report.diary.mode}, "
           f"{len(report.diary.records)} records, {sum(len(q.rows) for q in report.diary.queues)} queue rows)")
     for problem in report.diary.problems:
         print(fmt.printable(f"{problem.level}: {_rel(problem.path)}: {problem.message}"))
     print(report.scope_note)
-    errors, warnings = len(report.errors), len(report.warnings)
-    print(f"{errors} error{'s' * (errors != 1)}, {warnings} warning{'s' * (warnings != 1)}")
+    if report.diary.stage:
+        print("stage the diary with: git add -A -- " + " ".join(shlex.quote(_rel(p)) for p in report.diary.stage))
+    for entry, what, tracked, leak in report.diary.asks:
+        print(f"ask: {entry}: {what}" + (", a possible privacy leak" if leak else "") + ("; git tracks it" if tracked else "")
+              + f". Ignore it ({entry} in .gitignore), or keep it in git (!{entry} in .gitignore)?")
+    errors, warnings, asks = len(report.errors), len(report.warnings), len(report.diary.asks)
+    print(f"{errors} error{'s' * (errors != 1)}, {warnings} warning{'s' * (warnings != 1)}"
+          + (f", {asks} question{'s' * (asks != 1)} for the owner" if asks else ""))
     return 1 if errors else 0
 
 

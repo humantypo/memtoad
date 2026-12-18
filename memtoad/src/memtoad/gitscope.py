@@ -81,6 +81,16 @@ def rule_source(path: str, top: str) -> str:
     return f"{os.fsdecode(parts[0])}:{os.fsdecode(parts[1])}" if len(parts) >= 4 else ""
 
 
+def matching_rule(path: str, top: str):
+    """The last rule that matches `path`, as (file, pattern), or None. Unlike `ignored`, a negated rule (`!pattern`)
+    counts: it is an answer too. A directory matches a `dir/` rule only while it exists."""
+    res = _run(["check-ignore", "-v", "-n", "-z", "--no-index", "--stdin"], top, _join([path]), ok=(0, 1))
+    parts = res.stdout.split(b"\0")
+    if len(parts) < 4 or not parts[0]:
+        return None
+    return os.fsdecode(parts[0]), os.fsdecode(parts[2])
+
+
 def tracked(path: str, top: str) -> list:
     """Files under a repository-relative path that are in the index, so the next commit would hold them."""
     return _split(_run(["ls-files", "-z", "--", path], top).stdout)

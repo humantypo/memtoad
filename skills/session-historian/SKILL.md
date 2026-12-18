@@ -13,7 +13,7 @@ Records are the source; the views are rendered from them. **Never edit a view** 
 python3 -I "<base>/../../memtoad/run.py" <command>
 ```
 
-Start with `memtoad check`; its first line gives the mode. Errors stop `queue add` and `render`, so fix those this session caused, and show the user the rest.
+Start with `memtoad check`; its first line gives the mode. Errors stop `queue add` and `render`, so fix those this session caused, and show the user the rest. Its `ask:` lines are for the committer's step 3, not for you: leave them.
 
 **What goes where.** In Shared everything is under `diary/records/`, and in Private under `diary/local/`. In **Hybrid**, decisions, lessons and goals are in `diary/records/`, which is **shared through git**; `state.md` and `misses.md` are in `diary/local/`, which stays on this machine. So in Hybrid a name, a customer or anything else the owner wants kept private goes only in `state.md`, or nowhere. Text you put in a record is shared; the tool keeps a row with the owner's words local. **In Shared nothing is private:** keep such a fact out of the records, `state.md` and row evidence, mention it only in your report, and offer a `needed-local` miss line that doesn't name it.
 

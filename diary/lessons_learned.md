@@ -131,6 +131,10 @@ Generated from `diary/records/`; edit the records.
 **Why**: Our experience with predecessor system archived diary files when they exceeded a size threshold, producing 35 files and 1.8MB of content. The startup skill was hardcoded to load only three files. No skill ever loaded the archive files. The content that most needed to persist — lessons from early decisions — was exactly the content most likely to be archived and never retrieved. The archive gave the illusion of preservation while providing none of the benefit. (→ three-files-no-archiving)
 
 
+# Index of the other entries in force
+
+- [Isolating a test repo from global git config must also set XDG_CONFIG_HOME, or the user's ignore file still applies](records/lessons/git-test-isolation-includes-xdg-ignore.md)
+
 # No longer in force
 
 Superseded or retired: history and what did not work, never current rules.

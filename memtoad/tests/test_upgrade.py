@@ -23,6 +23,11 @@ V1 = os.path.join(FIXTURES, "v1")
 BOOTSTRAP = os.path.join(TESTS, os.pardir, os.pardir, "skills", "bootstrap", "SKILL.md")
 HAVE_GIT = shutil.which("git") is not None
 DATE = "2026-12-01"
+# The always-local assistant rules upgrade adds in Hybrid and Private (scope.ASSISTANT_LOCAL).
+ASSISTANT = "\n# Memtoad: AI assistant files\n.claude/settings.local.json\nCLAUDE.local.md\n.aider.chat.history.md\n" \
+            ".aider.input.history\n.specstory/\n.playwright-mcp/\n"
+# Hybrid1x's fixture commits .claude/settings.local.json: upgrade doesn't add its rule, and check asks instead.
+ASSISTANT_BUT_TRACKED = ASSISTANT.replace(".claude/settings.local.json\n", "")
 
 V3_BLOCK = """## Project Memory
 <!-- memtoad:version:3 -->
@@ -85,7 +90,7 @@ class UpgradeCase(unittest.TestCase):
         os.makedirs(self.top)
         os.makedirs(self.home)
         patcher = mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
-                                               "HOME": self.home})
+                                               "XDG_CONFIG_HOME": os.devnull, "HOME": self.home})
         patcher.start()
         self.addCleanup(patcher.stop)
         git(self.top, "init", "-q")
@@ -317,7 +322,7 @@ class Hybrid1x(UpgradeCase):
     def test_upgrade_leaves_a_clean_3_install(self):
         plan = self.upgrade()
         self.assert_clean_3("hybrid")
-        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/local/\n")
+        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/local/\n" + ASSISTANT_BUT_TRACKED)
         for rel in ("MEMTOAD_INIT.md", ".claude/skills", ".claude/commands", "diary/session_context.md"):
             self.assertFalse(self.exists(rel), rel)
         self.assertTrue(self.exists(".claude/settings.local.json"))  # not memtoad's
@@ -336,8 +341,10 @@ class Hybrid1x(UpgradeCase):
         code, out = self.cli("--yes", "--backup", self.backup)
         self.assertEqual(code, 0, out)
         stage = next(l for l in out.split("\n") if "git add -A --" in l)
-        for rel in ("diary", ".gitignore", "CLAUDE.md", ".claude/skills/startup/SKILL.md"):
+        for rel in ("diary/records", "diary/architectural_decisions.md", "diary/lessons_learned.md", ".gitignore",
+                    "CLAUDE.md", ".claude/skills/startup/SKILL.md"):
             self.assertIn(" " + rel, stage)
+        self.assertNotIn(" diary ", stage + " ")  # never all of diary/
         self.assertNotIn("MEMTOAD_INIT.md", stage)  # ignored, so git can't stage it
         git(self.top, *stage.split()[1:])  # it stages cleanly
         self.assertIn("Not committed yet", upgrade.describe(self.survey()))
@@ -389,7 +396,7 @@ class Hybrid1x(UpgradeCase):
         self.commit()
         self.upgrade()
         self.assert_clean_3("hybrid")
-        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/local/\n")
+        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/local/\n" + ASSISTANT_BUT_TRACKED)
 
     def test_an_edited_skill_copy_is_left(self):
         self.write(".claude/skills/startup/SKILL.md", self.read(".claude/skills/startup/SKILL.md") + "mine\n")
@@ -414,9 +421,75 @@ class Private20(UpgradeCase):
         self.upgrade()
         self.assert_clean_3("private")
         self.assertFalse(self.exists("diary/records"))
-        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/\nCLAUDE.md\n")
+        self.assertEqual(self.read(".gitignore"), "node_modules/\n\n# Memtoad\ndiary/\nCLAUDE.md\n" + ASSISTANT)
         self.assertTrue(self.read("CLAUDE.md").startswith(upgrade.claude_block("private")))
         self.assert_3_0_section_is_replaced("private")
+
+
+class AssistantRules3x(UpgradeCase):
+    """A project already on 3.x, set up before 3.2: /upgrade adds the always-local assistant rules."""
+
+    def three_x(self, gitignore):
+        self.install(gitignore=gitignore)
+        self.upgrade()
+        shutil.rmtree(self.backup)
+        text = self.read(".gitignore")
+        self.write(".gitignore", text.split("\n# Memtoad: AI assistant files\n")[0])  # as 3.1 left it
+        self.commit()
+
+    def test_a_hybrid_3x_install_gets_the_rules_and_then_has_nothing_to_do(self):
+        self.three_x("# Memtoad\ndiary/session_context.md\n")
+        plan = self.survey()
+        self.assertEqual(plan.state, "ready")
+        self.assertIn("AI assistant files that may hold a conversation stay on this machine",
+                      upgrade.describe(plan))
+        self.upgrade()
+        self.assertTrue(self.read(".gitignore").endswith(ASSISTANT))
+        self.commit()
+        self.assert_clean_3("hybrid")
+
+    def test_a_keep_answer_and_a_tracked_file_are_left_to_the_owner(self):
+        self.three_x("# Memtoad\ndiary/\nCLAUDE.md\n")
+        self.write(".gitignore", self.read(".gitignore") + "\n# Memtoad: AI assistant files\n!.aider.chat.history.md\n")
+        self.write("CLAUDE.local.md", "mine\n")
+        self.commit()
+        self.upgrade()
+        text = self.read(".gitignore")
+        self.assertTrue(text.endswith("# Memtoad: AI assistant files\n!.aider.chat.history.md\n"
+                                      ".claude/settings.local.json\n.aider.input.history\n.specstory/\n"
+                                      ".playwright-mcp/\n"), text)
+
+    def test_a_rule_the_project_already_has_is_not_added_again(self):
+        self.three_x("# Memtoad\ndiary/session_context.md\n")
+        self.write(".gitignore", self.read(".gitignore") + ".aider*\n.specstory/\n")
+        self.commit()
+        self.upgrade()
+        text = self.read(".gitignore")
+        for entry in (".aider.chat.history.md", ".aider.input.history"):
+            self.assertNotIn(entry, text)
+        self.assertEqual(text.count(".specstory/"), 1)
+        self.assertIn(".playwright-mcp/", text)
+
+    def test_a_note_in_the_diary_is_never_staged_by_upgrade(self):
+        self.three_x("# Memtoad\ndiary/session_context.md\n")
+        self.write("diary/my_notes.md", "a private note\n")
+        self.write(".claude/settings.local.json", "{}\n")
+        code, out = self.cli("--yes", "--backup", self.backup)
+        self.assertEqual(code, 0, out)
+        stage = next(l for l in out.split("\n") if "git add -A --" in l)
+        git(self.top, *stage.split()[1:])
+        self.assertEqual(git(self.top, "diff", "--cached", "--name-only"), ".gitignore\n")
+        for line in upgrade.describe(self.survey()).split("\n"):
+            if line.startswith("Not committed yet"):
+                self.assertNotIn("my_notes", line)
+                self.assertNotIn("settings.local", line)
+
+    def test_shared_gets_no_rules(self):
+        self.install()
+        self.upgrade()
+        self.assertNotIn("AI assistant files", self.read(".gitignore"))
+        self.commit()
+        self.assertEqual(self.survey().state, "nothing")
 
 
 class Store20(UpgradeCase):

@@ -15,11 +15,12 @@ import unittest
 from unittest import mock
 
 import memtoad_testkit as kit
-from memtoad import check, cli, fmt, gitscope, migrate
+from memtoad import check, cli, fmt, gitscope, migrate, scope
 
 HAVE_GIT = shutil.which("git") is not None
 # The developer's own git configuration (a global excludes file, say) must not decide what these tests see.
-ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+       "XDG_CONFIG_HOME": os.devnull}  # git reads $XDG_CONFIG_HOME/git/ignore without any config
 HYBRID = "diary/local/\n"
 DATE = "2026-11-30"
 
@@ -249,6 +250,197 @@ class PrivateLeaks(RepoCase):
         report = check.run(self.diary)
         self.assertEqual(report.errors, [])
         self.assertTrue(any("a clone won't have it" in m for m in messages(report, "warning")), messages(report))
+
+
+class AroundTheDiary(RepoCase):
+    """What a commit could pick up beside the diary. Only the `check` command looks (project=True)."""
+
+    def put(self, rel, text="x\n"):
+        path = os.path.join(self.top, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fmt.write_text(path, text)
+        return path
+
+    def project(self):
+        return check.run(self.diary, project=True)
+
+    def test_a_note_in_the_diary_is_an_error_and_is_never_staged(self):
+        self.hybrid()
+        self.put("diary/my_notes.md")
+        self.put("diary/scratch/more.md")
+        self.assertEqual(check.run(self.diary).errors, [])  # render and the queue aren't held up
+        report = self.project()
+        found = [p.path for p in report.errors if "not a diary file" in p.message]
+        self.assertEqual(sorted(os.path.relpath(p, self.top) for p in found),
+                         ["diary/my_notes.md", "diary/scratch/more.md"])
+        self.assertEqual(report.diary.stage, [os.path.join(self.diary, "records")])
+
+    def test_the_views_and_an_ignored_note_are_fine(self):
+        self.hybrid()
+        for view in ("architectural_decisions.md", "lessons_learned.md"):
+            self.put("diary/" + view)
+        self.put("diary/my_notes.md")
+        self.ignore(HYBRID + "diary/my_notes.md\n")
+        report = self.project()
+        self.assertEqual(report.diary.problems, [])
+        self.assertEqual([os.path.relpath(p, self.diary) for p in report.diary.stage],
+                         ["records", "architectural_decisions.md", "lessons_learned.md"])
+
+    def test_a_2_0_session_file_left_in_hybrid_is_not_a_view(self):
+        self.hybrid()
+        self.put("diary/session_context.md")
+        self.assertTrue(any("not a diary file" in m for m in messages(self.project(), "error")))
+
+    def test_shared_stages_its_session_view_and_a_deleted_view(self):
+        self.add(kit.decision("a"))
+        self.add(state())
+        for view in ("architectural_decisions.md", "session_context.md"):
+            self.put("diary/" + view)
+        git(self.top, "add", "diary")
+        git(self.top, "commit", "-qm", "x")
+        os.remove(os.path.join(self.diary, "architectural_decisions.md"))
+        self.assertEqual([os.path.relpath(p, self.diary) for p in self.project().diary.stage],
+                         ["records", "architectural_decisions.md", "session_context.md"])
+
+    def test_a_staged_note_is_an_error_and_a_committed_one_a_warning(self):
+        self.hybrid()
+        self.put("diary/my_notes.md")
+        git(self.top, "add", "diary/my_notes.md")
+        self.assertTrue(any("it is staged" in m for m in messages(self.project(), "error")))
+        git(self.top, "commit", "-qm", "x")
+        report = self.project()
+        self.assertEqual(report.errors, [])
+        self.assertTrue(any("git tracks it" in m for m in messages(report, "warning")))
+
+    def test_private_stages_nothing(self):
+        self.ignore("diary/\nCLAUDE.md\n")
+        self.add(state(), root="local")
+        self.put("diary/my_notes.md")
+        report = self.project()
+        self.assertEqual((report.diary.problems, report.diary.stage), ([], []))
+
+    def test_a_tracked_conversation_is_an_error_in_hybrid_and_private(self):
+        for rules in (HYBRID, "diary/\nCLAUDE.md\n"):
+            with self.subTest(rules=rules):
+                self.ignore(rules)
+                self.add(state(), root="local")
+                for rel in (".aider.chat.history.md", ".specstory/history/a.md", ".claude/settings.local.json"):
+                    self.put(rel)
+                    git(self.top, "add", "-f", rel)
+                found = [os.path.relpath(p.path, os.path.realpath(self.top)) for p in self.project().errors]
+                self.assertEqual(sorted(found), [".aider.chat.history.md", ".claude/settings.local.json",
+                                                 ".specstory/history/a.md"])
+                git(self.top, "rm", "-rq", "--cached", ".")
+
+    def asked(self):
+        return [ask[0] for ask in self.project().diary.asks]
+
+    def test_an_unanswered_conversation_is_a_question_until_gitignore_answers_it(self):
+        self.hybrid()
+        self.put("CLAUDE.local.md")
+        report = self.project()
+        self.assertEqual((report.diary.problems, report.diary.asks),
+                         ([], [("CLAUDE.local.md", "Claude Code's instructions for this machine", False, True)]))
+        self.ignore(HYBRID + "CLAUDE.local.md\n")
+        self.assertEqual(self.asked(), [])
+
+    def test_keeping_it_in_git_is_an_answer_too(self):
+        self.hybrid()
+        self.put(".aider.chat.history.md")
+        git(self.top, "add", ".aider.chat.history.md")
+        self.put(".cursor/rules/a.mdc")
+        self.assertEqual(sorted(self.asked()), [".aider.chat.history.md", ".cursor/"])
+        self.ignore(HYBRID + "!.aider.chat.history.md\n!.cursor/\n")
+        report = self.project()
+        self.assertEqual((report.diary.problems, report.diary.asks), ([], []))
+
+    def test_keeping_a_directory_does_not_bring_back_its_local_file(self):
+        self.hybrid()
+        self.put(".claude/settings.json")
+        self.put(".claude/settings.local.json")
+        self.assertEqual(sorted(self.asked()), [".claude/", ".claude/settings.local.json"])
+        self.ignore(HYBRID + ".claude/settings.local.json\n!.claude/\n")
+        self.assertEqual(self.asked(), [])
+        self.assertEqual(gitscope.ignored([".claude/settings.local.json"], self.top), {".claude/settings.local.json"})
+
+    def test_a_rule_for_what_is_inside_answers_it(self):
+        self.hybrid()
+        self.put(".gemini/settings.json")
+        self.ignore(HYBRID + ".gemini/*\n")
+        self.assertEqual(self.asked(), [])
+
+    def test_private_asks_too(self):
+        self.ignore("diary/\nCLAUDE.md\n")
+        self.add(state(), root="local")
+        self.put(".mcp.json", "{}\n")
+        self.assertEqual(self.asked(), [".mcp.json"])
+
+    def test_shared_asks_only_about_possible_conversations_and_nothing_is_an_error(self):
+        self.add(kit.decision("a"))
+        self.add(state())
+        for rel in (".aider.chat.history.md", ".claude/settings.json", ".mcp.json", "CLAUDE.md"):
+            self.put(rel)
+            git(self.top, "add", rel)
+        report = self.project()
+        self.assertEqual((report.errors, report.diary.asks),
+                         ([], [(".aider.chat.history.md", "aider's chat history", True, True)]))
+
+    def test_a_rule_that_does_not_travel_with_clones_is_no_answer(self):
+        self.hybrid()
+        self.put(".claude/settings.local.json")
+        self.put(".claude/settings.json")
+        with open(os.path.join(self.top, ".git", "info", "exclude"), "a") as fh:
+            fh.write(".claude/settings.local.json\n!.claude/\n")
+        self.assertEqual(sorted(self.asked()), [".claude/", ".claude/settings.local.json"])
+
+    def test_a_committed_conversation_is_a_warning_so_its_removal_can_be_committed(self):
+        self.hybrid()
+        self.put(".aider.input.history")
+        git(self.top, "add", ".aider.input.history")
+        git(self.top, "commit", "-qm", "leak")
+        git(self.top, "rm", "-q", "--cached", ".aider.input.history")
+        self.ignore(HYBRID + ".aider*\n")
+        report = self.project()
+        self.assertEqual(report.errors, [])
+        self.assertTrue(any("still in the last commit" in m for m in messages(report, "warning")))
+
+    def test_shared_settings_are_asked_about_and_instruction_files_are_not(self):
+        self.hybrid()
+        for rel in ("CLAUDE.md", "AGENTS.md", ".claude/settings.json", ".claude/commands/x.md"):
+            self.put(rel)
+            git(self.top, "add", rel)
+        report = self.project()
+        self.assertEqual((report.diary.problems, report.diary.asks),
+                         ([], [(".claude/", "Claude Code's project directory", True, False)]))
+
+    def test_check_prints_the_line_to_stage_the_diary(self):
+        self.hybrid()
+        self.put("diary/lessons_learned.md")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["check", "--diary", self.diary])
+        line = next(l for l in out.getvalue().splitlines() if l.startswith("stage the diary with:"))
+        self.assertTrue(line.endswith(f"git add -A -- {os.path.join(self.diary, 'records')} "
+                                      f"{os.path.join(self.diary, 'lessons_learned.md')}"), line)
+
+    def test_bootstrap_ignores_every_always_local_entry(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "skills", "bootstrap",
+                            "SKILL.md")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        block = text.split("```\n# Memtoad: AI assistant files\n", 1)[1].split("```", 1)[0]
+        self.assertEqual(block.split(), list(scope.ASSISTANT_LOCAL))
+
+    def test_check_prints_each_question(self):
+        self.hybrid()
+        self.put(".specstory/history/a.md")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["check", "--diary", self.diary])
+        lines = out.getvalue().splitlines()
+        self.assertIn("ask: .specstory/: SpecStory's saved conversations, a possible privacy leak. Ignore it (.specstory/ in .gitignore), "
+                      "or keep it in git (!.specstory/ in .gitignore)?", lines)
+        self.assertEqual(lines[-1], "0 errors, 0 warnings, 1 question for the owner")
 
 
 class RealGitFailures(RepoCase):

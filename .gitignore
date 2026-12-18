@@ -12,3 +12,11 @@ build/
 
 # Memtoad
 diary/local/
+
+# Memtoad: AI assistant files
+.claude/settings.local.json
+CLAUDE.local.md
+.aider.chat.history.md
+.aider.input.history
+.specstory/
+.playwright-mcp/

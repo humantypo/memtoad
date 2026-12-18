@@ -163,6 +163,13 @@ class Hybrid(HookCase):
         os.remove(self.rule)
         self.assertTrue(self.denied())
 
+    def test_a_stray_file_in_the_diary_does_not_block(self):
+        # The committer never stages it, and `memtoad check` reports it; denying here would deny every commit.
+        self.put("diary/my_notes.md")
+        self.assertFalse(self.denied())
+        self.put("diary/lessons_learned.md")  # a view is the diary's, and is staged by name
+        self.assertTrue(self.denied())
+
 
 if __name__ == "__main__":
     unittest.main()
