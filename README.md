@@ -52,7 +52,7 @@ Memtoad is a Claude Code plugin, distributed via its own marketplace manifest (`
 
 The skills run the `memtoad` tool straight from the plugin (`python3 -I <plugin>/memtoad/run.py`), so nothing is installed per project. They need `python3` 3.9 or later, and git.
 
-To update an installed plugin: `claude plugin marketplace update memtoad`, then `claude plugin update memtoad@memtoad`, then restart Claude Code. Installed plugins are pinned copies, so a new version doesn't reach them on its own. The plugin applies to every project on the machine: after updating to 3.0, the skills stop in any project that still has a 1.x or 2.0 diary until you run `/upgrade` there.
+To update an installed plugin: `claude plugin marketplace update memtoad`, then `claude plugin update memtoad@memtoad`, then restart Claude Code. Installed plugins are pinned copies, so a new version doesn't reach them on its own. The plugin applies to every project on the machine: after updating to 3.0, the skills stop in any project that still has a 1.x or 2.0 diary until you run `/upgrade` there. After updating to 3.2, run `/upgrade` once in each project too: in Hybrid and Private it adds the `.gitignore` rules for AI assistant files that may hold a conversation, and in every mode it runs a one-time privacy audit of the assistant files the project holds (see [Tracking modes](#tracking-modes)).
 
 ### Set up a new project
 
@@ -62,7 +62,7 @@ Open Claude Code in the project directory and run:
 /bootstrap
 ```
 
-It asks which tracking mode you want and writes the `.gitignore` rule first, then creates `diary/` and a first `state.md`, and checks the mode with git. It reads the project's docs and git log, and asks you about purpose and objectives, current state, decisions and lessons, one question at a time, writing only what you approve. It finishes by adding a Project Memory section to `CLAUDE.md`. Commit `.gitignore` together with `diary/` in the first commit.
+It asks which tracking mode you want and writes the `.gitignore` rule first, then creates `diary/` and a first `state.md`, and checks the mode with git. It reads the project's docs and git log, and asks you about purpose and objectives, current state, decisions and lessons, one question at a time, writing only what you approve. In Hybrid and Private it also ignores the AI assistant files that may hold a conversation, and it asks once about any other assistant file the project already holds. It finishes by adding a Project Memory section to `CLAUDE.md`. Commit `.gitignore` together with `diary/` in the first commit.
 
 ### Upgrading from 1.x or 2.0
 
@@ -179,14 +179,14 @@ Standard library only, Python 3.9+. The skills run it as `python3 -I <plugin>/me
 
 | Command | What it does |
 |---|---|
-| `check` | validate records, queues, the mode and the scope rules; writes nothing |
+| `check` | validate records, queues, the mode and the scope rules; print the `git add` line that stages the diary by name, and an `ask:` line for each AI assistant file `.gitignore` doesn't answer yet; writes nothing |
 | `render [--take PATH] [--dry-run]` | write the views from the records |
 | `queue list [--date YYYY-MM-DD]` | open rows with their actions, status proposals, and what is due for another look |
 | `queue add --found-by ... --evidence ...` | open a row |
 | `queue supersede / restate / retire / name / dismiss <row>` | carry out the owner's decision on a row |
 | `pack --at COMMIT --out FILE` | the review pack |
 | `migrate --out DIR --date YYYY-MM-DD [--export FILE] [--seeds FILE]` | migrate a 2.0 diary into a scratch directory, verified; writes nothing into the diary |
-| `upgrade [--yes] [--export FILE] [--seeds FILE] [--drop-store] [--backup DIR] [--date YYYY-MM-DD]` | turn a 1.x or 2.0 install into a clean 3.0 one; without `--yes` it only says what it would do |
+| `upgrade [--yes] [--export FILE] [--seeds FILE] [--drop-store] [--backup DIR] [--date YYYY-MM-DD]` | turn a 1.x or 2.0 install into a clean 3.0 one, or bring a 3.x install up to date (the Project Memory section, the assistant-file rules); without `--yes` it only says what it would do |
 
 ---
 
@@ -204,9 +204,9 @@ Run once in a new project. It sets up 3.0 records, and changes nothing in a proj
 
 **File**: `skills/bootstrap/SKILL.md`. **When**: once, after installing the plugin. Re-running it fills in what is missing.
 
-### `upgrade` — moves a 1.x or 2.0 install to 3.0
+### `upgrade` — moves an install to the current version
 
-Runs `memtoad upgrade` as described in [Upgrading from 1.x or 2.0](#upgrading-from-1x-or-20): the plan first, the store export if there is one, your go-ahead, then the upgrade, the privacy audit and the one commit it needs.
+Runs `memtoad upgrade` as described in [Upgrading from 1.x or 2.0](#upgrading-from-1x-or-20): the plan first, the store export if there is one, your go-ahead, then the upgrade, the privacy audit and the one commit it needs. In a project already on 3.x it brings the Project Memory section and the assistant-file rules up to date, and runs the privacy audit even when there is nothing else to do.
 
 **File**: `skills/upgrade/SKILL.md`. **When**: once per project, after updating the plugin.
 
@@ -232,13 +232,13 @@ It never writes per-file change lists, "Status: COMPLETE" announcements, verific
 
 ### `committer` — commits the work with its diary
 
-Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check` and `memtoad render`, and it stages the diary by name with the `git add` line `check` prints (`records/` and the views, never all of `diary/`); an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push. A project with its own committer skill can still hand its diary step to this one: run that way, it stops after staging the diary, and the project's skill reviews and commits. An older `CLAUDE.md` line saying `/committer` doesn't commit gets pointed out, with one question.
+Runs inline. If session-historian hasn't run since the work being committed, it runs it; running `/committer` is the request. Then `memtoad check`: before anything else it asks you about each `ask:` line, ignore or keep, and writes the answer to `.gitignore` for this commit. Then `memtoad render`, and it stages the diary by name with the `git add` line `check` prints (`records/` and the views, never all of `diary/`); an unstaged `.gitignore` rule goes in the commit too. If you've staged the work, that is what it commits; if not, it lists the changed files and asks which go in, and never runs `git add -A`. It writes the message from the diff and what capture recorded, commits, and doesn't push. A project with its own committer skill can still hand its diary step to this one: run that way, it stops after staging the diary, and the project's skill reviews and commits. An older `CLAUDE.md` line saying `/committer` doesn't commit gets pointed out, with one question.
 
 **File**: `skills/committer/SKILL.md`. **When**: to commit, after tests pass.
 
 ### The commit hook
 
-A `CLAUDE.md` instruction to run `/committer` is easy to skip, and a commit made some other way skips the diary, so the plugin ships a hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) that registers for every project with the plugin installed. On `git commit` it passes when the project has no `diary/`, when only documentation is staged, or when git ignores the whole diary (Private). With 3.0 records it denies a commit only while a diary change git tracks is left unstaged, pointing to `/committer`. In a 1.x or 2.0 diary it points to `/upgrade` instead; staging `diary/` by hand still lets that commit through.
+A `CLAUDE.md` instruction to run `/committer` is easy to skip, and a commit made some other way skips the diary, so the plugin ships a hook (`hooks/check-diary-staged.sh`, `PreToolUse` on `Bash`) that registers for every project with the plugin installed. On `git commit` it passes when the project has no `diary/`, when only documentation is staged, or when git ignores the whole diary (Private). With 3.0 records it denies a commit only while a change to `diary/records/` or a view is left unstaged, pointing to `/committer`. It looks at the same paths `/committer` stages: a stray file elsewhere in `diary/` is `check`'s to report, not a reason to deny every commit. In a 1.x or 2.0 diary it points to `/upgrade` instead; staging `diary/` by hand still lets that commit through.
 
 ### `grill-me` — interrogates a plan using project context
 
@@ -312,7 +312,7 @@ memtoad/                              (this repository)
 │   └── check-diary-staged.sh         # PreToolUse: the commit hook
 ├── skills/
 │   ├── bootstrap/SKILL.md            # sets up 3.0 records for a project
-│   ├── upgrade/SKILL.md              # moves a 1.x or 2.0 install to a clean 3.0 one
+│   ├── upgrade/SKILL.md              # moves an install to the current version, with a privacy audit
 │   ├── startup/SKILL.md              # the override queue first, then the views and a briefing
 │   ├── session-historian/SKILL.md    # records, capture, rows, state
 │   ├── committer/SKILL.md            # capture, check, render, stage and commit
@@ -377,6 +377,8 @@ These constrain how the system evolves. If you fork or extend it, respect them.
 **Restate, don't patch.** A narrowed rule gets a new record with the complete current rule, so a reader never has to compose an old rule with its amendments.
 
 **Git decides what is shared.** The tracking mode comes from git's ignore rules, and nothing local may reach a tracked file. Shared state, such as the queue, lives in git, not in per-machine files.
+
+**No conversation in git.** Tracked records hold rules and their reasons, not the conversation that produced them. Files an AI assistant writes that may hold a conversation are asked about until `.gitignore` answers them, once, in every mode; in Hybrid and Private they are ignored from the start. The diary is staged by name, so nothing else in `diary/` rides along.
 
 **A session log, not a journal.** The state record holds the current session and the one before it, plus work in flight. Where the project has been lives in its Arc, its records and git.
 

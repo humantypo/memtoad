@@ -20,7 +20,7 @@ hooks/
   check-diary-staged.sh               — PreToolUse: denies git commit while a tracked diary change is unstaged
 skills/
   bootstrap/SKILL.md                  — sets up 3.0 records for a project
-  upgrade/SKILL.md                    — moves a 1.x or 2.0 install to a clean 3.0 one
+  upgrade/SKILL.md                    — moves an install to the current version, with a privacy audit
   startup/SKILL.md                    — the override queue first, then the views
   session-historian/SKILL.md          — records, capture, queue rows, state
   grill-me/SKILL.md                   — plan interrogator
