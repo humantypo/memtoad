@@ -134,6 +134,7 @@ Generated from `diary/records/`; edit the records.
 # Index of the other entries in force
 
 - [Isolating a test repo from global git config must also set XDG_CONFIG_HOME, or the user's ignore file still applies](records/lessons/git-test-isolation-includes-xdg-ignore.md)
+- [When two independent implementations follow one rule, test both on the input that tells the rule apart from its neighbours](records/lessons/test-a-shared-rule-on-its-hard-case.md)
 
 # No longer in force
 

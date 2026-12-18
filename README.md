@@ -12,6 +12,8 @@ Persistent, readable project memory for Claude Code. Decisions, lessons, goals a
 > **3.1:** `/committer` now makes the commit: capture if needed, then check, render, stage and commit. In a project set up with 3.0, run `/upgrade` once to bring the Project Memory section of `CLAUDE.md` up to date.
 >
 > **3.2: no conversation in git.** `/committer` stages the diary by name, so a notes file left in `diary/` stays out of the commit, and `check` reports it. Every AI assistant file a project holds gets an answer in `.gitignore`, once: `check` asks about each one no rule covers, in Shared only those that may hold a conversation, and `/committer` writes your answer, ignore or keep. In Hybrid and Private, bootstrap ignores the files that hold conversations and machine settings from the start, and `/upgrade` adds those rules to a project set up earlier and runs the same questions as a one-time audit. See [Tracking modes](#tracking-modes).
+>
+> **3.2.1:** `/upgrade`'s independent comparison now reads a 2.0 heading's date where the migration does, right after the author's slug, so a heading with a later dated note, such as `(July 2026) — SUPERSEDED (August 6, 2026)`, no longer stops the upgrade.
 
 ---
 

@@ -31,6 +31,12 @@ def date_of(text):
     return "%s-%02d" % (year, MONTHS[month.lower()]) + ("-%02d" % int(day) if day else "")
 
 
+def first_parenthetical(text):
+    """The parenthetical that opens `text`, allowing one level inside: '(Oct 15, 2026 (…))'."""
+    m = re.match(r"\((?:[^()]|\([^()]*\))*\)", text)
+    return m.group(0) if m else text
+
+
 def out_of_force(text):
     parens = re.findall(r"\(([^()]*)\)", text.rstrip(". "))
     return bool(parens and re.search(r";\s*(superseded by [a-z0-9-]+|retired \w+ \d{4}: .+)$", parens[-1]))
@@ -72,8 +78,11 @@ def old_entries(diary, export):
             head = block[0][3:].strip()
             own = re.match(r"([A-Za-z0-9][A-Za-z0-9-]{7,}) \(", head)  # without a store, the author's leading slug is the id
             slug = own.group(1).lower() if own and not export else re.sub(r"\s*\([^()]*\d{4}[^()]*\)$", "", head)
+            # With the leading slug, the date is the parenthetical right after it, not a later note's: '(July 2026) —
+            # SUPERSEDED (August 6, 2026)' is July.
+            date = date_of(first_parenthetical(head[own.end() - 1:])) if own and not export else date_of(head)
             docs.pop("diary/%s#%s" % (stem, slug), None)
-            found[stem, slug] = {"text": text, "digest": None, "date": date_of(head), "index": None, "dead": out_of_force(head)}
+            found[stem, slug] = {"text": text, "digest": None, "date": date, "index": None, "dead": out_of_force(head)}
     return found, docs
 
 

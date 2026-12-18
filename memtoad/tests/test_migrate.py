@@ -151,7 +151,8 @@ class AuthorSlugs(MigrateCase):
     HEADINGS = ("## queue-before-cache (July 2026) (→ ADR-0001)\n\nThe queue rule.\n\n---\n\n"
                 "## inline-config-only (June 2026) — SUPERSEDED July 2026\n\nOld rule. (→ queue-before-cache)\n\n---\n\n"
                 "## a-long-author-slug-that-runs-past-the-sixty-character-cut (July 2026) (→ ADR-0007)\n\nLong.\n\n---\n\n"
-                "## parse-MixedCase-names (June 2026)\n\nMixed case.\n\n---\n\n")
+                "## parse-MixedCase-names (June 2026)\n\nMixed case.\n\n---\n\n"
+                "## one-cache-per-node (July 2026) — ⛔ SUPERSEDED (August 6, 2026)\n\nOne cache.\n\n---\n\n")
 
     def diary_with_odd_headings(self):
         diary = self.copy(NOSTORE)
@@ -172,6 +173,7 @@ class AuthorSlugs(MigrateCase):
         self.assertEqual(recs["queue-before-cache"].meta["date"], "2026-07")
         self.assertEqual(recs["a-long-author-slug-that-runs-past-the-sixty-character-cut"].meta["date"], "2026-07")
         self.assertEqual(recs["parse-mixedcase-names"].meta["date"], "2026-06")  # ids are lowercase
+        self.assertEqual(recs["one-cache-per-node"].meta["date"], "2026-07")  # not the later note's date
         from memtoad_testkit import compare_migration
         self.assertEqual(compare_migration.compare(diary, self.out)[1], {})
 
